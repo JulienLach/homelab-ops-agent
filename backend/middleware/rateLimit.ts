@@ -10,3 +10,13 @@ export const apiRateLimit = rateLimit({
     standardHeaders: "draft-8",
     legacyHeaders: false,
 });
+
+const CHAT_REQUESTS_PER_MINUTE = 10;
+
+// Chaque question occupe le CPU plusieurs secondes : limite plus stricte que le reste de l'API
+export const chatRateLimit = rateLimit({
+    windowMs: ONE_MINUTE_MS,
+    limit: CHAT_REQUESTS_PER_MINUTE,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+});

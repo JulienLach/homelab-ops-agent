@@ -1,4 +1,5 @@
 import "./App.css";
+import { Chat } from "./components/Chat";
 import { useHealth } from "./hooks/useHealth";
 
 function StatusLine({ label, ok, detail }: { label: string; ok: boolean; detail: string }) {
@@ -40,10 +41,7 @@ export default function App() {
                 )}
             </section>
 
-            <section className="card muted">
-                <h2>Chat avec l'agent</h2>
-                <p>À venir (étape 2 de la roadmap).</p>
-            </section>
+            <Chat />
         </main>
     );
 }

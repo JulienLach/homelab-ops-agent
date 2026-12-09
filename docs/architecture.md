@@ -81,7 +81,7 @@ C'est le principe du **tool calling** : le modèle ne fait rien lui-même. Il *d
 - **Nombre max d'appels d'outils** par question, pour éviter qu'un petit modèle tourne en boucle.
 - **Timeout** sur chaque appel à Ollama : sur CPU, une réponse peut prendre plusieurs secondes.
 
-## 4. Ce qui existe aujourd'hui (étape 1)
+## 4. Ce qui existe aujourd'hui (étapes 1 et 2)
 
 ```mermaid
 sequenceDiagram
@@ -99,6 +99,25 @@ sequenceDiagram
 ```
 
 La page d'accueil affiche l'état de chaque brique (backend, Ollama, modèle téléchargé ou non). Si Ollama est éteint, le backend répond quand même 200 avec `reachable: false` : un composant en panne ne doit pas faire tomber le reste.
+
+### Le chat (étape 2)
+
+```mermaid
+sequenceDiagram
+    participant F as React (useChat)
+    participant N as nginx
+    participant B as Backend
+    participant O as Ollama
+
+    F->>N: POST /api/chat (historique)
+    N->>B: idem
+    B->>B: validation Zod + rate limit (10/min)
+    B->>O: POST /api/chat (prompt système + historique, stream false)
+    O-->>B: message de l'assistant
+    B-->>F: { role: "assistant", content }
+```
+
+Le backend est **sans état** : c'est le front qui garde l'historique et le renvoie à chaque question (20 messages max). Le prompt système est ajouté côté serveur, et le client ne peut pas envoyer de message `system` : il ne peut donc pas réécrire les consignes de l'agent. Si Ollama est éteint ou dépasse 90 s, le backend répond une **503** avec un message lisible, avant le timeout de nginx (120 s).
 
 ## 5. Organisation du backend
 

@@ -15,7 +15,7 @@ Pas de base de données (YAGNI : rien à persister pour l'instant).
 | Ressource | Route | État |
 |---|---|---|
 | Santé de la stack | `GET /api/health` | fait |
-| Conversation avec l'agent | `POST /api/chat` | étape 2 |
+| Conversation avec l'agent | `POST /api/chat` | fait (sans outils, étape 3 pour l'agent) |
 
 ## Variables d'environnement
 
@@ -33,6 +33,7 @@ Le backend valide ses variables avec Zod (`backend/config/env.ts`) au démarrage
 
 - **Écarts assumés par rapport au global** : pas de PostgreSQL ni de JWT (ADR 0002 : réseau local uniquement). Toute exposition sur Internet impose d'ajouter l'auth d'abord.
 - **Outils de l'agent** : lecture seule, en liste blanche, nombre d'appels max par question. Jamais de `docker.sock` monté dans le backend (ADR 0004).
+- **Chat sans état** : le front garde l'historique (20 messages max) et le renvoie à chaque question. Le prompt système est ajouté côté serveur, le client ne peut pas envoyer de rôle `system`.
 - **Appels à Ollama** : toujours un timeout (`AbortSignal.timeout`) et validation Zod de la réponse (API externe).
 - **Sentry** : initialisé dans `backend/instrument.ts`, chargé par `node --import` avant tout le reste. Ne pas l'importer depuis `server.ts`.
 - **Express 5** : les erreurs des handlers async partent seules vers `errorHandler`, pas de try/catch dans les routes.
