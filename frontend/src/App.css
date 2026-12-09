@@ -1,0 +1,55 @@
+.app {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 3rem 1.5rem;
+}
+
+.subtitle {
+    color: var(--text-muted);
+    margin-top: -0.5rem;
+}
+
+.card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.5rem;
+    margin-top: 1.5rem;
+}
+
+.card ul {
+    list-style: none;
+    padding: 0;
+}
+
+.muted {
+    color: var(--text-muted);
+}
+
+.status-line {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.3rem 0;
+}
+
+.detail {
+    color: var(--text-muted);
+}
+
+.dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.dot-ok {
+    background: var(--ok);
+}
+
+.dot-ko {
+    background: var(--ko);
+}
+
+.error {
+    color: var(--ko);
+}

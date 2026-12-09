@@ -1,0 +1,42 @@
+# Lancer toute la stack : docker compose up -d --build
+# Chaque service = un `docker run`. L'équivalent à la main est donné en commentaire.
+# Compose crée aussi un réseau privé où chaque service est joignable par son nom (backend, ollama...).
+
+name: homelab-ops-agent
+
+services:
+  # = docker run -d -p 8080:80 --network homelab-ops-agent_default --restart unless-stopped frontend
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+    ports:
+      - "${APP_PORT:-8080}:80" # SEUL port exposé sur la machine
+    depends_on:
+      backend:
+        condition: service_healthy # attend le HEALTHCHECK du Dockerfile backend
+    restart: unless-stopped
+
+  # = docker run -d -e OLLAMA_URL=... --network homelab-ops-agent_default backend   (aucun -p : invisible depuis le LAN)
+  backend:
+    build: ./backend
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  # = docker run -d -v ollama-data:/root/.ollama --network homelab-ops-agent_default ollama/ollama:0.40.21
+  ollama:
+    image: ollama/ollama:0.40.21 # version figée : pas de surprise au prochain `up`
+    volumes:
+      - ollama-data:/root/.ollama # les modèles (plusieurs Go) survivent aux redémarrages
+    restart: unless-stopped
+
+volumes:
+  ollama-data:

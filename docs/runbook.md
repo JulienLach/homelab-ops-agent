@@ -1,0 +1,72 @@
+# Runbook
+
+Procédures d'exploitation sur le Hystou (Debian 13, `julien@192.168.1.95`).
+
+## Prérequis
+
+Docker Engine avec le plugin Compose (installation officielle : <https://docs.docker.com/engine/install/debian/>). Vérifier :
+
+```bash
+docker --version
+docker compose version
+```
+
+## Première installation
+
+```bash
+git clone https://github.com/JulienLach/homelab-ops-agent.git ~/homelab-ops-agent
+cd ~/homelab-ops-agent
+cp .env.example .env              # puis remplir les DSN Sentry (facultatif)
+docker compose up -d --build
+docker compose exec ollama ollama pull llama3.2:3b   # ~2 Go, une seule fois (stocké dans le volume)
+```
+
+Ouvrir `http://192.168.1.95:8080` : les trois voyants doivent être verts.
+
+## Déployer une nouvelle version
+
+Une fois la CI verte sur GitHub :
+
+```bash
+cd ~/homelab-ops-agent
+git pull
+docker compose up -d --build
+```
+
+Compose ne recrée que les conteneurs dont l'image a changé.
+
+## Revenir à la version précédente
+
+```bash
+git log --oneline -5              # repérer le commit qui marchait
+git checkout <commit>
+docker compose up -d --build
+git checkout main                 # une fois le correctif poussé
+```
+
+## Commandes utiles
+
+| Besoin | Commande |
+|---|---|
+| État des conteneurs | `docker compose ps` |
+| Logs du backend en direct | `docker compose logs -f backend` |
+| Santé de la stack | `curl -s localhost:8080/api/health` |
+| Modèles téléchargés | `docker compose exec ollama ollama list` |
+| Redémarrer un service | `docker compose restart backend` |
+| Tout arrêter (garde les modèles) | `docker compose down` |
+
+## Problèmes courants
+
+| Symptôme | Cause probable | Action |
+|---|---|---|
+| Voyant « Modèle : non téléchargé » | Modèle absent du volume | `docker compose exec ollama ollama pull <OLLAMA_MODEL>` |
+| Voyant « Ollama : injoignable » | Conteneur arrêté ou en démarrage | `docker compose ps`, puis `docker compose logs ollama` |
+| « Backend injoignable » | Backend en erreur au démarrage (souvent une variable d'env invalide) | `docker compose logs backend` : l'erreur Zod indique la variable fautive |
+| Réponses très lentes | CPU saturé par le modèle | `docker stats`. Essayer un modèle plus petit via `OLLAMA_MODEL` |
+| Erreur 429 | Rate limit atteint (60 requêtes/min) | Attendre une minute |
+
+## Vérifier que Sentry reçoit bien les erreurs
+
+1. Créer deux projets sur sentry.io (plateformes *Node.js / Express* et *React*), puis copier leurs DSN dans `.env`.
+2. `docker compose up -d --build` : le DSN du front est figé au build, il faut donc reconstruire.
+3. Provoquer une erreur et vérifier qu'elle apparaît dans *Issues* sur sentry.io.
