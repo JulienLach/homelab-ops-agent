@@ -20,7 +20,7 @@ flowchart LR
             subgraph stack["Docker Compose · Homelab Ops Agent"]
                 nginx["nginx<br/>front + reverse proxy"]
                 backend["backend<br/>agent IA + 4 outils"]
-                ollama["Ollama<br/>llama3.2:3b local"]
+                ollama["Ollama<br/>qwen3.5:4b-q4_K_M local"]
                 proxy["docker-proxy<br/>lecture seule"]
             end
             subgraph host["Services systemd de l'utilisateur"]
@@ -78,7 +78,7 @@ flowchart LR
         subgraph net["Docker Compose"]
             nginx["<b>frontend</b><br/>nginx : front React<br/>+ reverse proxy"]
             backend["<b>backend</b><br/>Node / Express<br/>+ agent IA"]
-            ollama["<b>ollama</b><br/>LLM local sur CPU<br/>llama3.2:3b"]
+            ollama["<b>ollama</b><br/>LLM local sur CPU<br/>qwen3.5:4b-q4_K_M"]
             proxy["<b>docker-proxy</b><br/>API Docker<br/>lecture seule"]
         end
         sock[("docker.sock")]

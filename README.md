@@ -38,7 +38,7 @@ Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.m
 
 | Domaine | Mise en œuvre |
 |---|---|
-| IA | LLM auto-hébergé (Ollama), agent à base de *tool calling* (4 outils en liste blanche), garde-fous côté serveur |
+| IA | LLM auto-hébergé (Ollama, Qwen 3.5 4B sur CPU), agent à base de *tool calling* (4 outils en liste blanche), garde-fous côté serveur, [modèles comparés sur des questions réelles](docs/adr/0001-llm-local-ollama.md) |
 | Conteneurs | Docker Compose, Dockerfiles multi-stage, healthchecks, seul nginx exposé |
 | Réseau et sécurité | nginx en reverse proxy, réseaux Docker privés, accès Docker en lecture seule via proxy, aucun accès à systemd depuis les conteneurs |
 | CI | GitHub Actions : lint, build, tests, `npm audit`, build des images |
@@ -57,7 +57,7 @@ Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.m
 ```bash
 cp .env.example .env
 docker compose up -d --build
-docker compose exec ollama ollama pull llama3.2:3b
+docker compose exec ollama ollama pull qwen3.5:4b-q4_K_M
 ```
 
 Puis ouvrir <http://localhost:8080>. Exploitation au quotidien : [docs/runbook.md](docs/runbook.md).

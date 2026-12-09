@@ -46,7 +46,7 @@ describe("POST /api/chat · Ollama disponible", () => {
 
         expect(receivedBody.stream).toBe(false);
         expect(receivedBody.think).toBe(false);
-        expect(receivedBody.model).toBe("llama3.2:3b");
+        expect(receivedBody.model).toBe("qwen3.5:4b-q4_K_M");
         expect(receivedBody.messages[0]?.role).toBe("system");
         expect(receivedBody.messages[1]).toEqual({ role: "user", content: "Ping" });
     });

@@ -13,7 +13,7 @@ const SYSTEM_PROMPT =
     "Pour toute question sur l'état du serveur (ressources, services, conteneurs, logs), " +
     "appelle d'abord les outils : n'invente jamais un état. Si un outil renvoie une erreur, dis-le. " +
     "Ne déduis rien qui ne soit pas écrit dans les résultats des outils. " +
-    "Réponds en français, de façon courte et précise.";
+    "Réponds en français, en texte simple sans Markdown, de façon courte et précise.";
 
 export interface ChatReply {
     role: "assistant";

@@ -6,7 +6,7 @@ const envSchema = z.object({
     PORT: z.coerce.number().int().positive().default(3000),
     LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).default("info"),
     OLLAMA_URL: z.url().default("http://localhost:11434"),
-    OLLAMA_MODEL: z.string().min(1).default("llama3.2:3b"),
+    OLLAMA_MODEL: z.string().min(1).default("qwen3.5:4b-q4_K_M"),
     // Proxy Docker en lecture seule (ADR 0004)
     DOCKER_PROXY_URL: z.url().default("http://localhost:2375"),
     // JSON écrit par le timer systemd de l'hôte (scripts/host-status.sh, ADR 0005)
