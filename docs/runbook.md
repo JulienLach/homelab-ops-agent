@@ -1,6 +1,8 @@
 # Runbook
 
-Procédures d'exploitation sur le Hystou (Debian 13, `julien@192.168.1.95`).
+Procédures d'exploitation sur le Hystou (Debian 13, `julien@192.168.1.94`).
+
+L'IP est attribuée par la box en DHCP : **réserver** l'adresse MAC de `enp1s0` sur la box (bail statique), sinon l'IP peut changer au redémarrage (c'est arrivé : .95 → .94).
 
 ## Prérequis
 
@@ -31,7 +33,15 @@ systemctl --user enable --now homelab-status.timer
 cat host-status/services.json     # doit lister Orca et Hermes en "active"
 ```
 
-Ouvrir `http://192.168.1.95:8080` : les voyants d'Ops Agent et de « Mon homelab » doivent être verts.
+Si **ufw** est actif (`sudo ufw status`), autoriser les réseaux Docker à joindre Orca, sinon sa sonde HTTP échoue :
+
+```bash
+sudo ufw allow from 172.16.0.0/12 to any port 6768 proto tcp comment 'Docker -> Orca (homelab-ops-agent)'
+```
+
+Pour ufw, un conteneur qui appelle l'hôte (`host.docker.internal` = `172.17.0.1`) est une connexion **entrante** venant d'un autre réseau. `172.16.0.0/12` couvre tous les sous-réseaux que Docker crée par défaut : la règle reste valable si Compose recrée son réseau sur un autre sous-réseau. Le LAN n'y gagne aucun accès.
+
+Ouvrir `http://192.168.1.94:8080` : les voyants d'Ops Agent et de « Mon homelab » doivent être verts.
 
 ## Déployer une nouvelle version
 
@@ -79,7 +89,8 @@ git checkout main                 # une fois le correctif poussé
 | « Aucun service : le timer de l'hôte est-il installé ? » | Timer non installé ou pas encore lancé | Voir « Première installation », puis `systemctl --user status homelab-status.timer` |
 | Services en état `unknown` | Le timer n'a pas écrit depuis plus de 2 min | `systemctl --user status homelab-status.service` pour voir l'erreur du script |
 | « Proxy Docker injoignable » | Conteneur `docker-proxy` arrêté, ou accès au socket refusé | `docker compose logs docker-proxy`. Sur « permission denied », voir la note `--privileged` du [README du proxy](https://github.com/Tecnativa/docker-socket-proxy#usage) |
-| Orca : « HTTP injoignable » alors que systemd dit `active` | Orca n'écoute que sur `127.0.0.1`, invisible depuis un conteneur | `ss -ltn \| grep 6768`. Si l'adresse est `127.0.0.1`, retirer la sonde HTTP d'Orca dans `HTTP_CHECKS` (`.env`) |
+| Orca : « HTTP injoignable » alors que systemd dit `active` | ufw bloque le trafic conteneur → hôte (timeout de 3 s, `latencyMs` ≈ 3000 dans `/api/homelab`) | Ajouter la règle ufw de « Première installation ». Autre cause possible : Orca n'écoute que sur `127.0.0.1` (`ss -ltn \| grep 6768`), alors mettre `HTTP_CHECKS=` dans `.env` |
+| Plus d'accès au Hystou (SSH, :8080) | La box lui a donné une autre IP | `ip -br a` sur la machine, puis réserver l'IP sur la box |
 | L'agent invente au lieu d'utiliser les outils | Limite d'un modèle de 3B | Reformuler (« regarde les conteneurs ») ou essayer un modèle plus gros via `OLLAMA_MODEL` |
 
 ## Vérifier que Sentry reçoit bien les erreurs

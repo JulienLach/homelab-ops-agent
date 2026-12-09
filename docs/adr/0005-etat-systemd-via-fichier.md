@@ -14,7 +14,7 @@ Orca ADE server et Hermes tournent sur le Hystou en **services systemd utilisate
 
 Option 3. Un script shell (`scripts/host-status.sh`), lancé toutes les 30 s par un timer systemd utilisateur, exécute `systemctl --user is-active` sur chaque service et écrit le résultat dans `host-status/services.json`. Ce dossier est monté **en lecture seule** dans le backend.
 
-Le backend considère l'information périmée au-delà de 2 minutes : le service passe alors en état `unknown`, plutôt que d'afficher un état faux. Quand un service a un port HTTP (Orca), le backend le sonde en plus via `host.docker.internal`.
+Le backend considère l'information périmée au-delà de 2 minutes : le service passe alors en état `unknown`, plutôt que d'afficher un état faux. Quand un service a un port HTTP (Orca), le backend le sonde en plus via `host.docker.internal`. Avec ufw actif, cette sonde demande une règle qui n'ouvre le port qu'aux réseaux Docker (voir le runbook).
 
 ## Conséquences
 
