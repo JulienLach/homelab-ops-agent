@@ -1,53 +1,47 @@
-import createError from "http-errors";
-import { z } from "zod";
-import { env } from "../config/env.js";
-import { logger } from "../utils/logger.js";
+import { runTool, toolDefinitions } from "./agentTools.js";
+import { ollamaChat, type OllamaMessage, type ToolCall } from "./ollama.client.js";
 import type { ChatRequest } from "../validators/chat.validator.js";
 
-// Sous le proxy_read_timeout de nginx (120 s) : c'est le backend qui répond l'erreur, pas nginx
-const OLLAMA_CHAT_TIMEOUT_MS = 90_000;
+// Au-delà, un petit modèle tourne souvent en rond : le dernier tour se fait sans outils
+const MAX_TOOL_ROUNDS = 4;
+// Budget total de la question, sous le proxy_read_timeout de nginx (120 s)
+const AGENT_DEADLINE_MS = 100_000;
 
 const SYSTEM_PROMPT =
-    "Tu es Homelab Ops Agent, l'assistant d'un serveur maison sous Debian. " +
-    "Réponds en français, de façon courte et précise. Si tu ne sais pas, dis-le.";
-
-// Réponse de POST /api/chat d'Ollama (stream: false) : API externe, donc validée
-const ollamaChatResponseSchema = z.object({
-    message: z.object({ role: z.literal("assistant"), content: z.string() }),
-});
+    "Tu es Homelab Ops Agent, l'assistant d'un serveur maison sous Debian (mini-PC Hystou). " +
+    "Il fait tourner des conteneurs Docker et des services comme Orca ADE server et Hermes. " +
+    "Pour toute question sur l'état du serveur (ressources, services, conteneurs, logs), " +
+    "appelle d'abord les outils : n'invente jamais un état. Si un outil renvoie une erreur, dis-le. " +
+    "Réponds en français, de façon courte et précise.";
 
 export interface ChatReply {
     role: "assistant";
     content: string;
+    toolsUsed: string[];
 }
 
+// Boucle d'agent : le modèle demande des outils, le backend les exécute et renvoie les résultats
 export async function sendChat({ messages }: ChatRequest): Promise<ChatReply> {
-    const response = await callOllama([{ role: "system", content: SYSTEM_PROMPT }, ...messages]);
-    if (!response.ok) {
-        logger.warn("Ollama chat failed", { status: response.status });
-        throw modelUnavailable();
-    }
-    const { message } = ollamaChatResponseSchema.parse(await response.json());
-    return { role: "assistant", content: message.content };
-}
+    const deadline = Date.now() + AGENT_DEADLINE_MS;
+    const conversation: OllamaMessage[] = [{ role: "system", content: SYSTEM_PROMPT }, ...messages];
+    const toolsUsed = new Set<string>();
 
-async function callOllama(messages: { role: string; content: string }[]): Promise<Response> {
-    try {
-        return await fetch(`${env.OLLAMA_URL}/api/chat`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ model: env.OLLAMA_MODEL, messages, stream: false }),
-            signal: AbortSignal.timeout(OLLAMA_CHAT_TIMEOUT_MS),
-        });
-    } catch (error) {
-        logger.warn("Ollama unreachable or timed out", { reason: String(error) });
-        throw modelUnavailable();
+    for (let round = 0; ; round++) {
+        const tools = round < MAX_TOOL_ROUNDS ? toolDefinitions : [];
+        const reply = await ollamaChat(conversation, tools, deadline - Date.now());
+        if (!reply.tool_calls?.length || tools.length === 0) {
+            return { role: "assistant", content: reply.content, toolsUsed: [...toolsUsed] };
+        }
+        conversation.push(reply);
+        conversation.push(...(await runToolCalls(reply.tool_calls, toolsUsed)));
     }
 }
 
-// 503 "attendu" (Ollama éteint, trop lent) : message montré à l'utilisateur, pas une 500 générique
-function modelUnavailable() {
-    return createError(503, "Le modèle est indisponible ou trop lent, réessaie dans un instant", {
-        expose: true,
-    });
+async function runToolCalls(calls: ToolCall[], toolsUsed: Set<string>): Promise<OllamaMessage[]> {
+    return Promise.all(
+        calls.map(async ({ function: { name, arguments: args } }) => {
+            toolsUsed.add(name);
+            return { role: "tool" as const, tool_name: name, content: await runTool(name, args) };
+        }),
+    );
 }

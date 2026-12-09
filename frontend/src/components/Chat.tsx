@@ -26,6 +26,9 @@ export function Chat() {
                 {messages.map((message, index) => (
                     <li key={index} className={`message message-${message.role}`}>
                         {message.content}
+                        {message.toolsUsed && message.toolsUsed.length > 0 && (
+                            <span className="tools-used">Outils : {message.toolsUsed.join(", ")}</span>
+                        )}
                     </li>
                 ))}
                 {loading && <li className="message message-assistant pending">L'agent réfléchit…</li>}

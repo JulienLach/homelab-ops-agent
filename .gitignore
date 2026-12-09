@@ -3,3 +3,5 @@ dist/
 coverage/
 logs/
 .env
+host-status/*
+!host-status/.gitkeep

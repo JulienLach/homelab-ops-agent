@@ -1,0 +1,6 @@
+[Unit]
+Description=Homelab Ops Agent - écrit l'état des services systemd pour le backend
+
+[Service]
+Type=oneshot
+ExecStart=%h/homelab-ops-agent/scripts/host-status.sh

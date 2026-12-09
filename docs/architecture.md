@@ -1,6 +1,6 @@
 # Architecture
 
-Ce document décrit **la cible** du projet et **ce qui existe déjà**. Les éléments en pointillés dans les schémas ne sont pas encore codés (voir la roadmap du [README](../README.md)).
+Ce document décrit l'architecture du projet. Les éléments en pointillés dans les schémas ne sont pas encore codés (voir la roadmap du [README](../README.md)).
 
 ## 1. Vue d'ensemble
 
@@ -10,34 +10,42 @@ flowchart LR
     sentry["Sentry (sentry.io)<br/>erreurs + traces"]
 
     subgraph hystou["Mini-PC Hystou · Debian 13"]
-        subgraph net["Docker Compose · réseau privé"]
+        subgraph net["Docker Compose"]
             nginx["<b>frontend</b><br/>nginx : front React<br/>+ reverse proxy"]
             backend["<b>backend</b><br/>Node / Express<br/>+ agent IA"]
             ollama["<b>ollama</b><br/>LLM local sur CPU<br/>llama3.2:3b"]
-            proxy["<b>docker-socket-proxy</b><br/>lecture seule"]
+            proxy["<b>docker-proxy</b><br/>API Docker<br/>lecture seule"]
         end
         sock[("docker.sock")]
-        services["Autres services<br/>du homelab (Orca...)"]
+        subgraph systemd["Services systemd de l'hôte"]
+            orca["Orca ADE server<br/>:6768"]
+            hermes["Hermes<br/>(bot Telegram)"]
+            timer["homelab-status.timer<br/>toutes les 30 s"]
+        end
+        file[("host-status/<br/>services.json")]
     end
 
     user -->|"HTTP :8080<br/>seul port exposé"| nginx
     nginx -->|"/api/*"| backend
     backend -->|"HTTP :11434"| ollama
-    backend -.->|"GET /containers"| proxy
-    proxy -.-> sock
-    backend -.->|"healthchecks HTTP"| services
+    backend -->|"GET /containers<br/>réseau interne"| proxy
+    proxy --> sock
+    backend -->|"sonde HTTP"| orca
+    timer -->|"systemctl is-active"| orca
+    timer -->|"systemctl is-active"| hermes
+    timer -->|"écrit"| file
+    backend -->|"lit (monté :ro)"| file
     backend -->|"HTTPS sortant"| sentry
     user -->|"erreurs JS"| sentry
-
-    classDef todo stroke-dasharray: 5 5
-    class proxy,sock,services todo
 ```
 
 **Lecture du schéma**
 
 - Le navigateur ne parle **qu'à nginx**, sur le port 8080. C'est le seul port ouvert sur la machine.
 - nginx a deux rôles : il sert les fichiers du front React (HTML/JS/CSS buildés) et relaie tout ce qui commence par `/api/` vers le backend (**reverse proxy**). Front et API sont donc sur la même origine : pas de CORS à gérer.
-- Le backend et Ollama n'ont **aucun port publié** : ils ne sont joignables que depuis le réseau privé que Docker Compose crée pour la stack. Dans ce réseau, chaque conteneur est joignable par son nom de service (`http://backend:3000`, `http://ollama:11434`).
+- Le backend, Ollama et le proxy Docker n'ont **aucun port publié** : ils ne sont joignables que depuis les réseaux privés que Docker Compose crée pour la stack. Dans ces réseaux, chaque conteneur est joignable par son nom de service (`http://backend:3000`, `http://ollama:11434`).
+- Le proxy Docker est sur un réseau **interne** (`docker-api`) qu'il ne partage qu'avec le backend : ni nginx ni Ollama ne peuvent le joindre ([ADR 0004](adr/0004-acces-docker-lecture-seule.md)).
+- Orca et Hermes tournent **hors Docker**, en services systemd de l'hôte. Le conteneur ne peut pas interroger systemd : c'est un petit timer sur l'hôte qui écrit leur état dans un fichier JSON, que le backend lit en lecture seule ([ADR 0005](adr/0005-etat-systemd-via-fichier.md)). Orca est en plus sondé en HTTP via `host.docker.internal` (l'hôte vu depuis un conteneur).
 - Sentry est un service SaaS externe. Le backend et le navigateur lui envoient leurs erreurs en HTTPS sortant, donc rien à ouvrir côté box.
 
 ## 2. Les conteneurs
@@ -47,11 +55,11 @@ flowchart LR
 | `frontend` | build `frontend/Dockerfile` (Node → nginx) | Sert le front, reverse proxy `/api` | `8080 → 80` | aucune |
 | `backend` | build `backend/Dockerfile` (Node 24) | API REST, agent IA, envoi vers Sentry | aucun | aucune |
 | `ollama` | `ollama/ollama:0.40.21` | Fait tourner le modèle de langage | aucun | volume `ollama-data` (les modèles) |
-| `docker-socket-proxy` *(étape 3)* | à choisir | Expose une API Docker **en lecture seule** | aucun | aucune |
+| `docker-proxy` | `tecnativa/docker-socket-proxy:3.4` | Seul à toucher au socket Docker, n'accepte que des `GET` | aucun | aucune |
 
 Les deux Dockerfiles sont **multi-stage** : une première étape compile (avec les outils de dev), la seconde ne garde que le résultat. L'image finale est plus petite et ne contient ni compilateur ni devDependencies.
 
-## 3. Ce que fait une question à l'agent (cible, étape 3)
+## 3. Ce que fait une question à l'agent
 
 ```mermaid
 sequenceDiagram
@@ -77,11 +85,20 @@ sequenceDiagram
 
 C'est le principe du **tool calling** : le modèle ne fait rien lui-même. Il *demande* au backend d'appeler une fonction, et c'est le backend qui décide de l'exécuter ou non. Les garde-fous sont donc côté backend :
 
-- **Liste blanche** : seuls les outils déclarés existent, et ils sont tous en lecture seule.
-- **Nombre max d'appels d'outils** par question, pour éviter qu'un petit modèle tourne en boucle.
-- **Timeout** sur chaque appel à Ollama : sur CPU, une réponse peut prendre plusieurs secondes.
+- **Liste blanche** : seuls 4 outils existent, tous en lecture seule (`backend/services/agentTools.ts`) :
 
-## 4. Ce qui existe aujourd'hui (étapes 1 et 2)
+  | Outil | Ce qu'il lit |
+  |---|---|
+  | `get_system_resources` | CPU, charge, RAM, disque, uptime du Hystou |
+  | `list_services` | État systemd et HTTP d'Orca ADE server et Hermes |
+  | `list_containers` | Conteneurs Docker et leur état |
+  | `get_container_logs` | 40 dernières lignes de logs d'un conteneur (le nom doit exister dans la liste) |
+
+- **Erreurs rendues au modèle** : un outil en panne (Docker injoignable...) ou inconnu renvoie `{ error }` au modèle, qui peut l'expliquer au lieu de faire planter la requête.
+- **4 tours d'outils maximum** par question : au 5e, le modèle est appelé sans outils et doit répondre. Un petit modèle peut sinon tourner en boucle.
+- **Budget de 100 s** pour toute la question (sous le timeout de 120 s de nginx) : chaque appel à Ollama reçoit le temps restant.
+
+## 4. Les autres flux
 
 ```mermaid
 sequenceDiagram
@@ -100,7 +117,7 @@ sequenceDiagram
 
 La page d'accueil affiche l'état de chaque brique (backend, Ollama, modèle téléchargé ou non). Si Ollama est éteint, le backend répond quand même 200 avec `reachable: false` : un composant en panne ne doit pas faire tomber le reste.
 
-### Le chat (étape 2)
+### Le chat
 
 ```mermaid
 sequenceDiagram
@@ -118,6 +135,10 @@ sequenceDiagram
 ```
 
 Le backend est **sans état** : c'est le front qui garde l'historique et le renvoie à chaque question (20 messages max). Le prompt système est ajouté côté serveur, et le client ne peut pas envoyer de message `system` : il ne peut donc pas réécrire les consignes de l'agent. Si Ollama est éteint ou dépasse 90 s, le backend répond une **503** avec un message lisible, avant le timeout de nginx (120 s).
+
+### Le tableau de bord « Mon homelab »
+
+Le front appelle `GET /api/homelab` toutes les 30 s. Le backend réunit les mêmes sources que les outils de l'agent (ressources, services, conteneurs) en parallèle. Si une source est en panne (proxy Docker arrêté, timer non installé), elle est simplement marquée indisponible et le reste s'affiche.
 
 ## 5. Organisation du backend
 
@@ -138,6 +159,13 @@ flowchart LR
 | `backend/server.ts` | Démarre le serveur, gère l'arrêt propre sur `SIGTERM` (envoyé par `docker compose stop`) |
 | `backend/middleware/` | Headers de sécurité, rate limit (le CPU est vite saturé par un LLM), gestion d'erreurs |
 | `backend/services/health.service.ts` | Vérifie qu'Ollama répond et que le modèle est téléchargé |
+| `backend/services/chat.service.ts` | Boucle d'agent : appelle Ollama, exécute les outils demandés, renvoie la réponse |
+| `backend/services/agentTools.ts` | Liste blanche des outils et exécution sans faire planter la requête |
+| `backend/services/ollama.client.ts` | Appel HTTP à Ollama : timeout, validation Zod, erreur 503 lisible |
+| `backend/services/docker.service.ts` | Lecture des conteneurs et logs via le proxy Docker |
+| `backend/services/hostServices.service.ts` | État systemd (fichier de l'hôte) + sondes HTTP |
+| `backend/services/system.service.ts` | CPU, RAM, disque et uptime de l'hôte |
+| `scripts/host-status.sh` | Côté hôte : écrit l'état systemd d'Orca et Hermes, lancé par un timer systemd |
 
 ## 6. Chaîne CI/CD
 
@@ -168,4 +196,5 @@ flowchart LR
 | [0001](adr/0001-llm-local-ollama.md) | LLM local avec Ollama plutôt qu'une API payante | Acceptée |
 | [0002](adr/0002-pas-d-auth-reseau-local.md) | Pas d'authentification en v1, accès réseau local uniquement | Acceptée |
 | [0003](adr/0003-deploiement-manuel.md) | Déploiement manuel par SSH plutôt qu'automatique | Acceptée |
-| [0004](adr/0004-acces-docker-lecture-seule.md) | Accès à Docker via un proxy en lecture seule | Proposée (étape 3) |
+| [0004](adr/0004-acces-docker-lecture-seule.md) | Accès à Docker via un proxy en lecture seule | Acceptée |
+| [0005](adr/0005-etat-systemd-via-fichier.md) | État des services systemd via un fichier écrit par un timer | Acceptée |

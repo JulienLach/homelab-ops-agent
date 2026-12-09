@@ -1,5 +1,6 @@
 import type { ChatMessage } from "../interfaces/chat";
 import type { HealthStatus } from "../interfaces/health";
+import type { HomelabOverview } from "../interfaces/homelab";
 
 // Même origine en dev (proxy Vite) et en prod (nginx) : pas d'URL absolue
 const API_URL = "/api";
@@ -18,10 +19,15 @@ export function getHealth(): Promise<HealthStatus> {
     return request<HealthStatus>("/health");
 }
 
+export function getHomelab(): Promise<HomelabOverview> {
+    return request<HomelabOverview>("/homelab");
+}
+
+// On n'envoie que role + content : toolsUsed est une info d'affichage
 export function sendChat(messages: ChatMessage[]): Promise<ChatMessage> {
     return request<ChatMessage>("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages }),
+        body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })) }),
     });
 }

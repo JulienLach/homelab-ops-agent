@@ -27,8 +27,19 @@ services:
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
       SENTRY_DSN: ${SENTRY_DSN:-}
+      DOCKER_PROXY_URL: http://docker-proxy:2375
+      HOST_STATUS_FILE: /host-status/services.json
+      HTTP_CHECKS: ${HTTP_CHECKS:-Orca ADE server=http://host.docker.internal:6768}
+    volumes:
+      - ./host-status:/host-status:ro # écrit par le timer systemd de l'hôte (ADR 0005)
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # pour joindre les services de l'hôte (Orca)
+    networks:
+      - default
+      - docker-api
     depends_on:
       - ollama
+      - docker-proxy
     restart: unless-stopped
 
   # = docker run -d -v ollama-data:/root/.ollama --network homelab-ops-agent_default ollama/ollama:0.40.21
@@ -38,5 +49,23 @@ services:
       - ollama-data:/root/.ollama # les modèles (plusieurs Go) survivent aux redémarrages
     restart: unless-stopped
 
+  # = docker run -d -v /var/run/docker.sock:/var/run/docker.sock:ro -e CONTAINERS=1 --network docker-api tecnativa/docker-socket-proxy:3.4
+  # Seul conteneur qui touche au socket Docker, et il n'accepte que des lectures (ADR 0004)
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:3.4
+    environment:
+      CONTAINERS: 1 # autorise GET /containers/... (liste, logs)
+      # POST reste à 0 (défaut) : GET et HEAD uniquement, impossible de lancer ou arrêter un conteneur
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+    restart: unless-stopped
+
 volumes:
   ollama-data:
+
+networks:
+  # Réseau interne, sans accès Internet : seuls le backend et le proxy Docker s'y trouvent
+  docker-api:
+    internal: true

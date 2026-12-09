@@ -1,5 +1,5 @@
 .app {
-    max-width: 640px;
+    max-width: 760px;
     margin: 0 auto;
     padding: 3rem 1.5rem;
 }
@@ -108,4 +108,25 @@
 .chat-form input:disabled {
     opacity: 0.6;
     cursor: wait;
+}
+
+h3 {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin: 1.2rem 0 0.3rem;
+}
+
+.stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+}
+
+.tools-used {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
 }

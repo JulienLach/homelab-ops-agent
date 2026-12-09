@@ -21,7 +21,17 @@ docker compose up -d --build
 docker compose exec ollama ollama pull llama3.2:3b   # ~2 Go, une seule fois (stocké dans le volume)
 ```
 
-Ouvrir `http://192.168.1.95:8080` : les trois voyants doivent être verts.
+Installer le timer qui publie l'état d'Orca et Hermes (une seule fois, ADR 0005) :
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp deploy/systemd/homelab-status.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now homelab-status.timer
+cat host-status/services.json     # doit lister Orca et Hermes en "active"
+```
+
+Ouvrir `http://192.168.1.95:8080` : les voyants d'Ops Agent et de « Mon homelab » doivent être verts.
 
 ## Déployer une nouvelle version
 
@@ -54,6 +64,8 @@ git checkout main                 # une fois le correctif poussé
 | Modèles téléchargés | `docker compose exec ollama ollama list` |
 | Redémarrer un service | `docker compose restart backend` |
 | Tout arrêter (garde les modèles) | `docker compose down` |
+| État publié pour Orca / Hermes | `cat host-status/services.json` |
+| Le timer tourne-t-il ? | `systemctl --user list-timers homelab-status.timer` |
 
 ## Problèmes courants
 
@@ -63,7 +75,12 @@ git checkout main                 # une fois le correctif poussé
 | Voyant « Ollama : injoignable » | Conteneur arrêté ou en démarrage | `docker compose ps`, puis `docker compose logs ollama` |
 | « Backend injoignable » | Backend en erreur au démarrage (souvent une variable d'env invalide) | `docker compose logs backend` : l'erreur Zod indique la variable fautive |
 | Réponses très lentes | CPU saturé par le modèle | `docker stats`. Essayer un modèle plus petit via `OLLAMA_MODEL` |
-| Erreur 429 | Rate limit atteint (60 requêtes/min) | Attendre une minute |
+| Erreur 429 | Rate limit atteint (60 requêtes/min, 10/min pour le chat) | Attendre une minute |
+| « Aucun service : le timer de l'hôte est-il installé ? » | Timer non installé ou pas encore lancé | Voir « Première installation », puis `systemctl --user status homelab-status.timer` |
+| Services en état `unknown` | Le timer n'a pas écrit depuis plus de 2 min | `systemctl --user status homelab-status.service` pour voir l'erreur du script |
+| « Proxy Docker injoignable » | Conteneur `docker-proxy` arrêté, ou accès au socket refusé | `docker compose logs docker-proxy`. Sur « permission denied », voir la note `--privileged` du [README du proxy](https://github.com/Tecnativa/docker-socket-proxy#usage) |
+| Orca : « HTTP injoignable » alors que systemd dit `active` | Orca n'écoute que sur `127.0.0.1`, invisible depuis un conteneur | `ss -ltn \| grep 6768`. Si l'adresse est `127.0.0.1`, retirer la sonde HTTP d'Orca dans `HTTP_CHECKS` (`.env`) |
+| L'agent invente au lieu d'utiliser les outils | Limite d'un modèle de 3B | Reformuler (« regarde les conteneurs ») ou essayer un modèle plus gros via `OLLAMA_MODEL` |
 
 ## Vérifier que Sentry reçoit bien les erreurs
 

@@ -1,5 +1,6 @@
 import "./App.css";
 import { Chat } from "./components/Chat";
+import { HomelabDashboard } from "./components/HomelabDashboard";
 import { useHealth } from "./hooks/useHealth";
 
 function StatusLine({ label, ok, detail }: { label: string; ok: boolean; detail: string }) {
@@ -18,10 +19,10 @@ export default function App() {
     return (
         <main className="app">
             <h1>Homelab Ops Agent</h1>
-            <p className="subtitle">Agent IA auto-hébergé qui surveille le homelab.</p>
+            <p className="subtitle">Agent IA auto-hébergé qui surveille mon homelab.</p>
 
             <section className="card">
-                <h2>État de la stack</h2>
+                <h2>Ops Agent</h2>
                 {error && <p className="error">Backend injoignable : {error}</p>}
                 {!health && !error && <p>Vérification…</p>}
                 {health && (
@@ -40,6 +41,8 @@ export default function App() {
                     </ul>
                 )}
             </section>
+
+            <HomelabDashboard />
 
             <Chat />
         </main>

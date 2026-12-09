@@ -1,0 +1,10 @@
+[Unit]
+Description=Homelab Ops Agent - état des services toutes les 30 s
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
