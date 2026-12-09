@@ -1,5 +1,5 @@
 # Étape 1 : build Vite (le DSN GlitchTip du front est figé dans le JS au moment du build)
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
