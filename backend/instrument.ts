@@ -1,5 +1,5 @@
 // Chargé avant tout le reste via `node --import` : le SDK doit s'initialiser avant qu'Express soit importé.
-// GlitchTip est compatible avec le protocole Sentry : on utilise donc le SDK officiel de Sentry (ADR 0006).
+// GlitchTip est compatible avec le protocole Sentry : on utilise donc le SDK officiel de Sentry.
 import * as Sentry from "@sentry/node";
 import { env } from "./config/env.js";
 

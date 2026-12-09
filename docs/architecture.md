@@ -1,300 +1,230 @@
 # Architecture
 
-Ce document décrit l'architecture du homelab et du projet. Ce qui reste à faire est dans la roadmap du [README](../README.md).
+Comment le projet s'insère dans le homelab, ce qui tourne où, et pourquoi. Les choix techniques sont en [fin de document](#7-choix-techniques), l'exploitation dans le [runbook](runbook.md).
 
 ## 1. Le homelab
 
-Le projet tourne au milieu d'un homelab qui héberge déjà deux autres services : **Orca ADE server**, pour coder depuis le PC fixe avec des agents qui tournent sur le serveur, et **Hermes**, un agent personnel joignable depuis Telegram. Homelab Ops Agent les surveille tous les deux.
+Un mini-PC sous Debian 13 (8 CPU, 16 Go de RAM, pas de GPU) héberge trois briques :
+
+- **Homelab Ops Agent** (ce projet) : tableau de bord et agent IA **local** qui surveille le serveur, en lecture seule.
+- **Orca ADE server** : agents de code (Claude Code, OpenCode) pilotés depuis un poste de travail avec Orca Desktop.
+- **Hermes** : agent personnel sur Telegram (LLM cloud), qui peut interroger le homelab via les outils MCP de l'Ops Agent.
 
 ```mermaid
 flowchart LR
     phone["Téléphone<br/>Telegram"]
 
-    subgraph lan["Réseau local · 192.168.1.0/24"]
-        subgraph pc["PC fixe · Fedora"]
+    subgraph lan["Réseau local"]
+        subgraph pc["Poste de travail"]
             browser["Navigateur"]
             orcaDesktop["Orca Desktop"]
         end
 
-        subgraph hystou["Mini-PC Hystou · Debian 13 · 192.168.1.94 · ufw actif"]
+        subgraph server["Mini-PC · Debian 13 · ufw"]
             subgraph stack["Docker Compose · Homelab Ops Agent"]
-                nginx["nginx<br/>front + reverse proxy"]
-                backend["backend<br/>agent IA + 4 outils"]
-                ollama["Ollama<br/>qwen3.5:4b-q4_K_M local"]
-                proxy["docker-proxy<br/>lecture seule"]
-                glitchtip["GlitchTip :8000<br/>suivi d'erreurs"]
+                nginx["nginx :8080"]
+                backend["backend<br/>agent IA + MCP"]
+                glitchtip["GlitchTip :8000"]
             end
-            subgraph host["Services systemd de l'utilisateur"]
-                orca["Orca ADE server<br/>agents de code :<br/>Claude Code, OpenCode"]
-                hermes["Hermes<br/>agent personnel"]
-                timer["homelab-status.timer"]
+            subgraph host["Services systemd"]
+                orca["Orca ADE server :6768"]
+                hermes["Hermes"]
             end
         end
     end
 
-    subgraph internet["Internet · connexions sortantes uniquement"]
+    subgraph internet["Internet · sortant uniquement"]
         telegram["API Telegram"]
-        hermesLlm["LLM cloud<br/>(modèle gratuit)"]
+        hermesLlm["LLM cloud"]
     end
 
-    browser -->|"HTTP :8080"| nginx
+    browser -->|":8080"| nginx
+    browser -->|":8000"| glitchtip
     orcaDesktop -->|"WebSocket :6768"| orca
     nginx --> backend
-    backend --> ollama
-    backend --> proxy
     backend -.->|"surveille"| orca
-    timer -.->|"systemctl is-active"| orca
-    timer -.->|"systemctl is-active"| hermes
+    backend -.->|"surveille"| hermes
     phone --> telegram
     hermes -->|"récupère les messages"| telegram
     hermes --> hermesLlm
     hermes -->|"MCP · localhost:8080"| nginx
-    backend -->|"erreurs"| glitchtip
-    browser -->|"erreurs JS + interface :8000"| glitchtip
 ```
 
-Les pointillés représentent la **surveillance** : le timer lit l'état systemd d'Orca et de Hermes, le backend sonde Orca en HTTP. Le détail de la stack est dans la section suivante.
+### Flux réseau
 
-### Qui parle à qui
+| Flux | Port | Protection |
+|---|---|---|
+| Navigateur → app (tableau de bord, chat) | 8080 | LAN uniquement, port jamais redirigé par la box |
+| Navigateur → GlitchTip (interface, erreurs JS) | 8000 | LAN uniquement, inscription fermée après le premier compte |
+| Orca Desktop → Orca ADE server | 6768 | ufw : LAN uniquement, lien d'appairage secret |
+| SSH (administration, déploiement) | 22 | ufw : LAN uniquement |
+| backend → Orca (sonde HTTP) | 6768 | ufw : réseaux Docker (`172.16.0.0/12`) uniquement |
+| Hermes → `/api/mcp` | 8080 | Jeton Bearer, outils en lecture seule |
+| Hermes → Telegram, LLM cloud | 443 sortant | Bot limité à une liste blanche d'utilisateurs, clé d'API côté Hermes |
 
-| Flux | Port | Sens | Protection |
-|---|---|---|---|
-| Navigateur → tableau de bord et chat | 8080/TCP | LAN → Hystou | Port publié par Docker, donc **hors ufw** ([ADR 0002](adr/0002-pas-d-auth-reseau-local.md)) ; jamais redirigé depuis la box |
-| Orca Desktop → Orca ADE server | 6768/TCP (WebSocket) | LAN → Hystou | ufw : LAN uniquement ; lien d'appairage secret |
-| SSH (administration, déploiement) | 22/TCP | LAN → Hystou | ufw : LAN uniquement |
-| backend → Orca (sonde HTTP) | 6768/TCP | conteneur → hôte | ufw : réseaux Docker (`172.16.0.0/12`) uniquement |
-| Hermes → API Telegram | 443/TCP | sortant | Hermes va chercher les messages : aucun port ouvert depuis Internet. Bot réservé à mon compte Telegram (liste blanche) |
-| Hermes → LLM cloud | 443/TCP | sortant | Clé d'API côté Hermes |
-| Hermes → outils de l'agent (MCP) | 8080/TCP (`/api/mcp`) | hôte → conteneur | Jeton Bearer partagé ; outils en lecture seule ([ADR 0007](adr/0007-outils-mcp-pour-hermes.md)) |
-| Navigateur → GlitchTip (interface + erreurs JS) | 8000/TCP | LAN → Hystou | Port publié par Docker (hors ufw) ; inscription fermée après le premier compte |
-| backend → GlitchTip | 8000/TCP | réseau Docker interne | Jamais par Internet : le suivi d'erreurs est auto-hébergé |
+**Aucun port n'est ouvert depuis Internet.** Les ports publiés par Docker contournent ufw : c'est l'absence de redirection sur la box qui les garde dans le LAN. Le chat web, le LLM et le suivi d'erreurs ne sortent pas de la maison. Seul Hermes parle à Internet.
 
-**Aucun port n'est ouvert depuis Internet** : la box ne redirige rien vers le Hystou. Les seules connexions vers Internet sont celles de Hermes (Telegram et son LLM), en HTTPS sortant : le projet lui-même n'envoie rien hors de la maison, ni au LLM, ni au suivi d'erreurs. Les deux agents IA ont des rôles séparés : Homelab Ops Agent utilise un modèle **local** et ne fait que lire, Hermes utilise un modèle cloud et dialogue depuis le téléphone.
-
-## 2. La stack Homelab Ops Agent
+## 2. La stack
 
 ```mermaid
 flowchart LR
-    user["Navigateur<br/>(réseau local)"]
+    user["Navigateur"]
+    hermes["Hermes (hôte)"]
 
-    subgraph hystou["Mini-PC Hystou · Debian 13"]
-        subgraph net["Docker Compose"]
-            nginx["<b>frontend</b><br/>nginx : front React<br/>+ reverse proxy"]
-            backend["<b>backend</b><br/>Node / Express<br/>+ agent IA"]
-            ollama["<b>ollama</b><br/>LLM local sur CPU<br/>qwen3.5:4b-q4_K_M"]
-            proxy["<b>docker-proxy</b><br/>API Docker<br/>lecture seule"]
-            glitchtip["<b>glitchtip</b><br/>suivi d'erreurs<br/>(SDK Sentry)"]
-            gtdb[("<b>glitchtip-db</b><br/>PostgreSQL 18")]
+    subgraph compose["Docker Compose"]
+        subgraph def["réseau default"]
+            nginx["<b>frontend</b><br/>nginx : React<br/>+ reverse proxy"]
+            backend["<b>backend</b><br/>Node 26 / Express<br/>agent + MCP"]
+            ollama["<b>ollama</b><br/>qwen3.5:4b sur CPU"]
+            glitchtip["<b>glitchtip</b><br/>suivi d'erreurs"]
         end
-        sock[("docker.sock")]
-        subgraph systemd["Services systemd de l'hôte"]
-            orca["Orca ADE server<br/>:6768"]
-            hermes["Hermes<br/>(bot Telegram)"]
-            timer["homelab-status.timer<br/>toutes les 30 s"]
+        subgraph dapi["réseau interne docker-api"]
+            proxy["<b>docker-proxy</b><br/>GET uniquement"]
         end
-        file[("host-status/<br/>services.json")]
+        subgraph gdb["réseau interne glitchtip-db"]
+            pg[("<b>glitchtip-db</b><br/>PostgreSQL 18")]
+        end
     end
 
-    user -->|"HTTP :8080<br/>seul port exposé"| nginx
+    subgraph hostfs["Hôte"]
+        sock[("docker.sock")]
+        timer["homelab-status.timer<br/>(systemd, 30 s)"]
+        file[("services.json")]
+    end
+
+    user -->|":8080"| nginx
+    user -->|":8000 erreurs JS"| glitchtip
+    hermes -->|"POST /api/mcp"| nginx
     nginx -->|"/api/*"| backend
-    backend -->|"HTTP :11434"| ollama
-    backend -->|"GET /containers<br/>réseau interne"| proxy
-    proxy --> sock
-    backend -->|"sonde HTTP"| orca
-    timer -->|"systemctl is-active"| orca
-    timer -->|"systemctl is-active"| hermes
-    hermes -->|"POST /api/mcp<br/>jeton Bearer"| nginx
-    timer -->|"écrit"| file
-    backend -->|"lit (monté :ro)"| file
-    backend -->|"erreurs + traces<br/>réseau interne"| glitchtip
-    user -->|"erreurs JS + interface<br/>:8000"| glitchtip
-    glitchtip -->|"réseau interne"| gtdb
+    backend --> ollama
+    backend --> proxy --> sock
+    backend -->|"erreurs 5xx"| glitchtip --> pg
+    timer -->|"systemctl is-active<br/>Orca, Hermes"| file
+    backend -->|"lit (:ro)"| file
 ```
 
-**Lecture du schéma**
-
-- Le navigateur parle à nginx sur le port 8080 (l'application) et à GlitchTip sur le port 8000 (l'interface de suivi d'erreurs). Ce sont les deux seuls ports publiés par la stack.
-- nginx a deux rôles : il sert les fichiers du front React (HTML/JS/CSS buildés) et relaie tout ce qui commence par `/api/` vers le backend (**reverse proxy**). Front et API sont donc sur la même origine : pas de CORS à gérer.
-- Le backend, Ollama et le proxy Docker n'ont **aucun port publié** : ils ne sont joignables que depuis les réseaux privés que Docker Compose crée pour la stack. Dans ces réseaux, chaque conteneur est joignable par son nom de service (`http://backend:3000`, `http://ollama:11434`).
-- Le proxy Docker est sur un réseau **interne** (`docker-api`) qu'il ne partage qu'avec le backend : ni nginx ni Ollama ne peuvent le joindre ([ADR 0004](adr/0004-acces-docker-lecture-seule.md)).
-- Orca et Hermes tournent **hors Docker**, en services systemd de l'hôte. Le conteneur ne peut pas interroger systemd : c'est un petit timer sur l'hôte qui écrit leur état dans un fichier JSON, que le backend lit en lecture seule ([ADR 0005](adr/0005-etat-systemd-via-fichier.md)). Orca est en plus sondé en HTTP via `host.docker.internal` (l'hôte vu depuis un conteneur).
-- **GlitchTip** reçoit les erreurs du backend (par le réseau Docker, sous le nom `glitchtip`) et celles du navigateur (par le port 8000). Le code utilise le **SDK officiel de Sentry** : GlitchTip parle le même protocole ([ADR 0006](adr/0006-suivi-erreurs-glitchtip.md)). Sa base PostgreSQL est sur un réseau interne que seul GlitchTip voit.
-
-## 3. Les conteneurs
-
-| Service | Image | Rôle | Port publié | Données persistantes |
+| Service | Image | Rôle | Port publié | Volume |
 |---|---|---|---|---|
-| `frontend` | build `frontend/Dockerfile` (Node → nginx) | Sert le front, reverse proxy `/api` | `8080 → 80` | aucune |
-| `backend` | build `backend/Dockerfile` (Node 24) | API REST, agent IA, envoi des erreurs à GlitchTip | aucun | aucune |
-| `ollama` | `ollama/ollama:0.40.21` | Fait tourner le modèle de langage | aucun | volume `ollama-data` (les modèles) |
-| `docker-proxy` | `tecnativa/docker-socket-proxy:3.4` | Seul à toucher au socket Docker, n'accepte que des `GET` | aucun | aucune |
-| `glitchtip` | `glitchtip/glitchtip:6` | Suivi d'erreurs (web + worker dans un conteneur, sans Valkey) | `8000 → 8000` | volume `glitchtip-uploads` |
-| `glitchtip-db` | `postgres:18` | Base de GlitchTip | aucun | volume `glitchtip-pg` |
+| `frontend` | build multi-stage (Node 26 → nginx) | Sert le front, reverse proxy `/api`, en-têtes CSP | `8080` | |
+| `backend` | build multi-stage (Node 26) | API, agent IA, serveur MCP | | |
+| `ollama` | `ollama/ollama:0.40.21` | LLM local | | `ollama-data` |
+| `docker-proxy` | `tecnativa/docker-socket-proxy:3.4` | Seul accès au socket Docker, `GET` uniquement | | |
+| `glitchtip` | `glitchtip/glitchtip:6` | Suivi d'erreurs, web + worker, sans Valkey | `8000` | `glitchtip-uploads` |
+| `glitchtip-db` | `postgres:18` | Base de GlitchTip | | `glitchtip-pg` |
 
-Les deux Dockerfiles sont **multi-stage** : une première étape compile (avec les outils de dev), la seconde ne garde que le résultat. L'image finale est plus petite et ne contient ni compilateur ni devDependencies.
+Points clés :
 
-## 4. Ce que fait une question à l'agent
+- **Moindre exposition** : deux ports publiés (8080, 8000). Backend, Ollama, proxy et base ne sont joignables que par leur nom de service sur les réseaux Docker.
+- **Réseaux internes** : le proxy Docker n'est visible que du backend, la base que de GlitchTip.
+- **Services de l'hôte** : un conteneur ne peut pas interroger systemd. Un timer de l'hôte écrit l'état d'Orca et Hermes dans un fichier JSON, monté en lecture seule. Orca est en plus sondé en HTTP via `host.docker.internal`.
+- **Suivi d'erreurs** : SDK officiel Sentry (backend et frontend) pointé vers GlitchTip, compatible avec le protocole. Sentry auto-hébergé demande 16 Go de RAM, GlitchTip 512 Mo.
+- **Secrets** dans `.env` (jamais commité). Compose refuse de démarrer sans les secrets de GlitchTip.
+
+## 3. L'agent : une question dans le chat
 
 ```mermaid
 sequenceDiagram
     actor U as Utilisateur
-    participant F as nginx + React
-    participant B as Backend (agent)
+    participant B as Backend
     participant O as Ollama
     participant T as Outils (lecture seule)
-    participant S as GlitchTip
+    participant G as GlitchTip
 
-    U->>F: "Pourquoi Hermes ne répond plus ?"
-    F->>B: POST /api/chat
-    B->>O: question + liste des outils disponibles
-    O-->>B: demande d'outil : list_containers()
-    B->>T: exécute l'outil (liste blanche)
-    T-->>B: résultat JSON
-    B->>O: question + résultat de l'outil
-    O-->>B: réponse finale en texte
-    B-->>F: réponse
-    F-->>U: affiche la réponse
-    B--)S: trace (durée de chaque étape) + erreurs
+    U->>B: POST /api/chat (historique)
+    B->>O: prompt système + historique + 4 outils
+    O-->>B: appelle list_containers
+    B->>T: exécute (liste blanche)
+    T-->>B: JSON formaté
+    B->>O: résultat de l'outil
+    O-->>B: réponse en texte
+    B-->>U: { content, toolsUsed }
+    B--)G: erreur si 5xx (ex. Ollama injoignable → 503)
 ```
 
-C'est le principe du **tool calling** : le modèle ne fait rien lui-même. Il *demande* au backend d'appeler une fonction, et c'est le backend qui décide de l'exécuter ou non. Les garde-fous sont donc côté backend :
+Le modèle ne fait que **demander** un outil ; le backend décide de l'exécuter. Les garde-fous sont donc côté serveur :
 
-- **Liste blanche** : seuls 4 outils existent, tous en lecture seule (`backend/services/agentTools.ts`) :
+| Outil | Ce qu'il lit |
+|---|---|
+| `get_system_resources` | CPU, charge, RAM, disque, uptime |
+| `list_services` | État systemd et HTTP d'Orca et Hermes |
+| `list_containers` | Conteneurs Docker et leur état |
+| `get_container_logs` | 40 dernières lignes d'un conteneur existant |
 
-  | Outil | Ce qu'il lit |
-  |---|---|
-  | `get_system_resources` | CPU, charge, RAM, disque, uptime du Hystou |
-  | `list_services` | État systemd et HTTP d'Orca ADE server et Hermes |
-  | `list_containers` | Conteneurs Docker et leur état |
-  | `get_container_logs` | 40 dernières lignes de logs d'un conteneur (le nom doit exister dans la liste) |
+- **Liste blanche** de 4 outils en lecture seule, un schéma Zod chacun (validation des arguments + JSON Schema pour Ollama et MCP).
+- **Pannes rendues au modèle** : un outil en erreur renvoie `{ error }`, que le modèle explique au lieu de faire échouer la requête.
+- **Bornes** : 4 tours d'outils maximum, 100 s par question (sous le timeout de 120 s de nginx), rate limit de 10 questions par minute.
+- **Prompt système côté serveur** : le client ne peut pas envoyer de message `system`. Le backend est sans état, le front renvoie l'historique (20 messages max).
+- **Sorties formatées** pour un petit modèle (`agentFormat.ts`) : il lit mal les données brutes de Docker. Voir le choix du modèle plus bas.
+- **Échec lisible** : Ollama éteint ou trop lent → 503 avec un message clair, remontée dans GlitchTip.
 
-- **Erreurs rendues au modèle** : un outil en panne (Docker injoignable...) ou inconnu renvoie `{ error }` au modèle, qui peut l'expliquer au lieu de faire planter la requête.
-- **4 tours d'outils maximum** par question : au 5e, le modèle est appelé sans outils et doit répondre. Un petit modèle peut sinon tourner en boucle.
-- **Budget de 100 s** pour toute la question (sous le timeout de 120 s de nginx) : chaque appel à Ollama reçoit le temps restant.
-
-## 5. Les autres flux
+## 4. Une question depuis Telegram (MCP)
 
 ```mermaid
 sequenceDiagram
-    participant F as React (useHealth)
-    participant N as nginx
-    participant B as Backend
-    participant O as Ollama
-
-    F->>N: GET /api/health
-    N->>B: GET /api/health
-    B->>O: GET /api/tags (timeout 2 s)
-    O-->>B: liste des modèles téléchargés
-    B-->>N: { status, ollama: { reachable, model, modelReady } }
-    N-->>F: idem
-```
-
-La page d'accueil affiche l'état de chaque brique (backend, Ollama, modèle téléchargé ou non). Si Ollama est éteint, le backend répond quand même 200 avec `reachable: false` : un composant en panne ne doit pas faire tomber le reste.
-
-### Le chat
-
-```mermaid
-sequenceDiagram
-    participant F as React (useChat)
-    participant N as nginx
-    participant B as Backend
-    participant O as Ollama
-
-    F->>N: POST /api/chat (historique)
-    N->>B: idem
-    B->>B: validation Zod + rate limit (10/min)
-    B->>O: POST /api/chat (prompt système + historique, stream false)
-    O-->>B: message de l'assistant
-    B-->>F: { role: "assistant", content }
-```
-
-Le backend est **sans état** : c'est le front qui garde l'historique et le renvoie à chaque question (20 messages max). Le prompt système est ajouté côté serveur, et le client ne peut pas envoyer de message `system` : il ne peut donc pas réécrire les consignes de l'agent. Si Ollama est éteint ou dépasse 90 s, le backend répond une **503** avec un message lisible, avant le timeout de nginx (120 s).
-
-### Le tableau de bord « Mon homelab »
-
-Le front appelle `GET /api/homelab` toutes les 30 s. Le backend réunit les mêmes sources que les outils de l'agent (ressources, services, conteneurs) en parallèle. Si une source est en panne (proxy Docker arrêté, timer non installé), elle est simplement marquée indisponible et le reste s'affiche.
-
-### Une question depuis Telegram (Hermes + MCP)
-
-```mermaid
-sequenceDiagram
-    actor U as Moi (téléphone)
-    participant T as Telegram
+    actor U as Téléphone
     participant H as Hermes (hôte)
     participant L as LLM de Hermes (cloud)
     participant B as Backend /api/mcp
 
-    U->>T: "Mes conteneurs tournent ?"
-    H->>T: récupère le message (connexion sortante)
-    H->>L: question + outils MCP disponibles
+    U->>H: "Mes conteneurs tournent ?" (via Telegram)
+    H->>L: question + outils MCP
     L-->>H: appelle list_containers
-    H->>B: POST /api/mcp (jeton Bearer, via nginx :8080)
-    B-->>H: résultat de l'outil (JSON)
+    H->>B: POST /api/mcp (Bearer, via nginx)
+    B-->>H: résultat JSON
     H->>L: résultat
-    L-->>H: réponse rédigée
-    H->>T: réponse
+    L-->>H: réponse
+    H->>U: réponse (via Telegram)
 ```
 
-Le backend expose les **mêmes 4 outils** que l'agent local, avec le protocole standard **MCP** (*Model Context Protocol*), sur `POST /api/mcp`. Même liste blanche, même code, toujours en lecture seule : un seul schéma Zod par outil produit le JSON Schema donné à Ollama et aux clients MCP. Le serveur est **sans session** (une instance par requête) et répond en JSON simple. Sans `MCP_TOKEN` dans `.env`, la route n'existe pas. Différence importante avec le chat : c'est le **LLM de Hermes, dans le cloud**, qui lit les résultats ([ADR 0007](adr/0007-outils-mcp-pour-hermes.md)).
+- Les **mêmes 4 outils** sont exposés avec le protocole standard MCP (SDK officiel, transport Streamable HTTP).
+- **Sans session** : une instance par requête et des réponses JSON simples, sans flux à garder ouvert derrière nginx.
+- **Jeton Bearer** comparé à temps constant. Sans `MCP_TOKEN`, la route n'existe pas (404).
+- **Compromis assumé** : ici, c'est le LLM cloud de Hermes qui lit les résultats.
 
-## 6. Organisation du backend
+Les deux autres flux réutilisent les mêmes services : `GET /api/health` (état d'Ollama et du modèle, toujours 200 pour que le front affiche la panne) et `GET /api/homelab` (tableau de bord, toutes les 30 s, une source en panne est marquée indisponible sans bloquer les autres).
 
-```mermaid
-flowchart LR
-    req["Requête HTTP"] --> mw["middleware/<br/>headers sécurité<br/>rate limit"]
-    mw --> route["routes/<br/>aucune logique"]
-    route --> service["services/<br/>logique métier"]
-    service --> ext["Ollama, outils..."]
-    route -. "erreur" .-> err["error.middleware<br/>réponse JSON propre"]
-```
+## 5. Organisation du backend
+
+`Route → middleware → service → Ollama / proxy Docker / fichier hôte`. Les routes ne contiennent aucune logique ; un seul middleware d'erreur renvoie un JSON propre (le message seulement si l'erreur est prévue pour le client).
 
 | Fichier | Rôle |
 |---|---|
-| `backend/instrument.ts` | Initialise le SDK Sentry (vers GlitchTip). Chargé **avant** le reste via `node --import`, sinon le SDK ne peut pas instrumenter Express |
-| `backend/config/env.ts` | Valide les variables d'environnement avec Zod : l'app refuse de démarrer si la config est fausse |
-| `backend/app.ts` | Assemble l'app Express (séparé de `server.ts` pour que les tests l'utilisent sans ouvrir de port) |
-| `backend/server.ts` | Démarre le serveur, gère l'arrêt propre sur `SIGTERM` (envoyé par `docker compose stop`) |
-| `backend/middleware/` | Headers de sécurité, rate limit (le CPU est vite saturé par un LLM), gestion d'erreurs |
-| `backend/services/health.service.ts` | Vérifie qu'Ollama répond et que le modèle est téléchargé |
-| `backend/services/chat.service.ts` | Boucle d'agent : appelle Ollama, exécute les outils demandés, renvoie la réponse |
-| `backend/services/agentTools.ts` | Liste blanche des outils et exécution sans faire planter la requête |
-| `backend/services/mcp.service.ts` + `routes/mcp.routes.ts` | Les mêmes outils exposés en MCP pour Hermes, derrière un jeton Bearer (`middleware/bearerToken.ts`) |
-| `backend/services/ollama.client.ts` | Appel HTTP à Ollama : timeout, validation Zod, erreur 503 lisible |
-| `backend/services/docker.service.ts` | Lecture des conteneurs et logs via le proxy Docker |
-| `backend/services/hostServices.service.ts` | État systemd (fichier de l'hôte) + sondes HTTP |
-| `backend/services/system.service.ts` | CPU, RAM, disque et uptime de l'hôte |
-| `scripts/host-status.sh` | Côté hôte : écrit l'état systemd d'Orca et Hermes, lancé par un timer systemd |
+| `instrument.ts` | Initialise le SDK Sentry, chargé avant tout via `node --import` |
+| `config/env.ts` | Variables d'environnement validées par Zod : pas de démarrage si la config est fausse |
+| `app.ts` / `server.ts` | App Express (testable sans port) / démarrage et arrêt propre sur `SIGTERM` |
+| `middleware/` | En-têtes de sécurité, rate limit, jeton Bearer, erreurs |
+| `services/chat.service.ts` | Boucle d'agent |
+| `services/agentTools.ts` | Liste blanche des outils, partagée par l'agent et MCP |
+| `services/mcp.service.ts` | Serveur MCP |
+| `services/ollama.client.ts` | Appel à Ollama : timeout, validation Zod, 503 lisible |
+| `services/docker.service.ts`, `hostServices.service.ts`, `system.service.ts` | Sources des outils : Docker, services de l'hôte, ressources |
+| `scripts/host-status.sh` | Côté hôte : publie l'état systemd, lancé par un timer |
 
-## 7. Chaîne CI/CD
+Tests : Vitest + supertest, sans mock des services externes. De faux serveurs HTTP jouent Ollama et Docker, et un port fermé simule les pannes.
+
+## 6. CI/CD
 
 ```mermaid
 flowchart LR
-    push["git push"]
-
-    subgraph ci["GitHub Actions"]
-        direction TB
-        be["backend<br/>lint · build · tests · audit"]
-        fe["frontend<br/>lint · build · audit"]
-        dk["docker<br/>compose config · compose build"]
-        be --> dk
-        fe --> dk
-    end
-
-    push --> ci
-    ci -->|"CI verte"| deploy["Déploiement manuel<br/>ssh hystou<br/>git pull<br/>docker compose up -d --build"]
+    push["git push / PR"] --> be["backend<br/>lint · build · tests · audit"]
+    push --> fe["frontend<br/>lint · build · audit"]
+    be --> dk["docker<br/>compose config · build"]
+    fe --> dk
+    dk -->|"main verte"| deploy["Déploiement manuel<br/>git pull<br/>docker compose up -d --build"]
 ```
 
-- La **CI** tourne à chaque push et chaque pull request : rien n'arrive sur `main` sans lint, build et tests verts, et sans que les images Docker se construisent.
-- Le **déploiement** est volontairement manuel, en trois commandes (voir [ADR 0003](adr/0003-deploiement-manuel.md) et le [runbook](runbook.md)).
+Rien n'arrive sur `main` sans CI verte (GitHub Actions, Node 26). Le déploiement est volontairement manuel, par SSH, en une commande : aucun accès entrant à ouvrir pour un outil de CI.
 
-## 8. Décisions d'architecture (ADR)
+## 7. Choix techniques
 
-| # | Décision | Statut |
-|---|---|---|
-| [0001](adr/0001-llm-local-ollama.md) | LLM local avec Ollama plutôt qu'une API payante | Acceptée |
-| [0002](adr/0002-pas-d-auth-reseau-local.md) | Pas d'authentification en v1, accès réseau local uniquement | Acceptée |
-| [0003](adr/0003-deploiement-manuel.md) | Déploiement manuel par SSH plutôt qu'automatique | Acceptée |
-| [0004](adr/0004-acces-docker-lecture-seule.md) | Accès à Docker via un proxy en lecture seule | Acceptée |
-| [0005](adr/0005-etat-systemd-via-fichier.md) | État des services systemd via un fichier écrit par un timer | Acceptée |
-| [0006](adr/0006-suivi-erreurs-glitchtip.md) | Suivi d'erreurs auto-hébergé avec GlitchTip et le SDK Sentry | Acceptée |
-| [0007](adr/0007-outils-mcp-pour-hermes.md) | Outils de l'agent exposés en MCP pour Hermes | Acceptée |
+| Choix | Pourquoi |
+|---|---|
+| LLM local (Ollama) plutôt qu'une API | 0 € et l'état du serveur (logs, services) ne quitte pas la maison |
+| `qwen3.5:4b-q4_K_M`, `think: false` | Testé sur 3 questions réelles : `llama3.2:3b` inventait une sortie `docker ps`, Qwen 3.5 4B répond juste en ~30 s sur CPU. La quantification q4 tient en 3,3 Go, la réflexion désactivée divise le temps de réponse |
+| Pas d'authentification sur l'app | Usage personnel en réseau local, outils en lecture seule. Avant toute exposition sur Internet : auth (JWT en cookie httpOnly) **et** HTTPS |
+| Docker et ufw | Docker écrit ses règles de pare-feu avant ufw : un port publié est ouvert au LAN même si ufw ne l'autorise pas. D'où deux ports publiés seulement, jamais redirigés par la box |
+| Proxy Docker en lecture seule | Monter `docker.sock` dans le backend donnerait l'équivalent d'un accès root. Le proxy n'accepte que des `GET` sur les conteneurs, sur un réseau interne |
+| État systemd via un fichier | Le conteneur n'a aucun accès à systemd ni à D-Bus : c'est l'hôte qui publie l'état, le backend le lit en `:ro` |
+| GlitchTip plutôt que Sentry | Sentry auto-hébergé demande 16 Go de RAM + 16 Go de swap, GlitchTip 512 Mo. Même SDK : passer à Sentry ne demanderait que de changer le DSN |
+| Outils exposés en MCP | Protocole standard : n'importe quel agent compatible (ici Hermes) réutilise les outils sans code spécifique, avec la même liste blanche |
+| Déploiement manuel | Un déploiement automatique demanderait d'ouvrir un accès entrant ou un runner sur le serveur. Pour un seul serveur, `git pull && docker compose up -d --build` suffit |

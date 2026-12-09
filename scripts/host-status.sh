@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Écrit l'état des services systemd du homelab dans host-status/services.json.
-# Le backend lit ce fichier (monté en lecture seule) : le conteneur n'a jamais accès à systemd (ADR 0005).
+# Le backend lit ce fichier (monté en lecture seule) : le conteneur n'a jamais accès à systemd.
 # Lancé toutes les 30 s par le timer deploy/systemd/homelab-status.timer.
 set -euo pipefail
 

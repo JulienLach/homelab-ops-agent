@@ -1,8 +1,8 @@
 # Runbook
 
-Procédures d'exploitation sur le Hystou (Debian 13, `julien@192.168.1.94`).
+Procédures d'exploitation sur le serveur (Debian 13). `IP_DU_SERVEUR` désigne son adresse sur le réseau local.
 
-L'IP est attribuée par la box en DHCP : **réserver** l'adresse MAC de `enp1s0` sur la box (bail statique), sinon l'IP peut changer au redémarrage (c'est arrivé : .95 → .94).
+Si l'IP est attribuée en DHCP, la **réserver** sur la box (bail statique) : sinon elle peut changer au redémarrage, et avec elle les DSN de GlitchTip.
 
 ## Prérequis
 
@@ -25,7 +25,7 @@ docker compose up -d --build
 docker compose exec ollama ollama pull qwen3.5:4b-q4_K_M   # ~3,3 Go, une seule fois (stocké dans le volume)
 ```
 
-Installer le timer qui publie l'état d'Orca et Hermes (une seule fois, ADR 0005) :
+Installer le timer qui publie l'état d'Orca et Hermes (une seule fois) :
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -43,7 +43,7 @@ sudo ufw allow from 172.16.0.0/12 to any port 6768 proto tcp comment 'Docker -> 
 
 Pour ufw, un conteneur qui appelle l'hôte (`host.docker.internal` = `172.17.0.1`) est une connexion **entrante** venant d'un autre réseau. `172.16.0.0/12` couvre tous les sous-réseaux que Docker crée par défaut : la règle reste valable si Compose recrée son réseau sur un autre sous-réseau. Le LAN n'y gagne aucun accès.
 
-Ouvrir `http://192.168.1.94:8080` : les voyants d'Ops Agent et de « Mon homelab » doivent être verts.
+Ouvrir `http://IP_DU_SERVEUR:8080` : les voyants d'Ops Agent et de « Mon homelab » doivent être verts.
 
 ## Déployer une nouvelle version
 
@@ -92,14 +92,14 @@ git checkout main                 # une fois le correctif poussé
 | Services en état `unknown` | Le timer n'a pas écrit depuis plus de 2 min | `systemctl --user status homelab-status.service` pour voir l'erreur du script |
 | « Proxy Docker injoignable » | Conteneur `docker-proxy` arrêté, ou accès au socket refusé | `docker compose logs docker-proxy`. Sur « permission denied », voir la note `--privileged` du [README du proxy](https://github.com/Tecnativa/docker-socket-proxy#usage) |
 | Orca : « HTTP injoignable » alors que systemd dit `active` | ufw bloque le trafic conteneur → hôte (timeout de 3 s, `latencyMs` ≈ 3000 dans `/api/homelab`) | Ajouter la règle ufw de « Première installation ». Autre cause possible : Orca n'écoute que sur `127.0.0.1` (`ss -ltn \| grep 6768`), alors mettre `HTTP_CHECKS=` dans `.env` |
-| Plus d'accès au Hystou (SSH, :8080) | La box lui a donné une autre IP | `ip -br a` sur la machine, puis réserver l'IP sur la box |
+| Plus d'accès au serveur (SSH, :8080) | La box lui a donné une autre IP | `ip -br a` sur la machine, puis réserver l'IP sur la box |
 | `docker compose` : « GLITCHTIP_SECRET_KEY … à définir dans .env » | `.env` créé avant GlitchTip | Étape 1 de « Suivi d'erreurs : GlitchTip » |
 | Aucune erreur n'arrive dans GlitchTip | DSN vide, mauvais hôte, ou front pas reconstruit | Backend : hôte `glitchtip:8000`. Front : `docker compose up -d --build`. Logs : `docker compose logs glitchtip` |
-| L'agent invente au lieu d'utiliser les outils | Limite d'un petit modèle | Reformuler (« regarde les conteneurs ») ou essayer un modèle plus gros via `OLLAMA_MODEL`, en refaisant les tests de l'ADR 0001 |
+| L'agent invente au lieu d'utiliser les outils | Limite d'un petit modèle | Reformuler (« regarde les conteneurs ») ou essayer un modèle plus gros via `OLLAMA_MODEL`, en refaisant les tests de « Choix techniques » |
 
 ## Suivi d'erreurs : GlitchTip
 
-GlitchTip tourne dans la stack (ADR 0006). Interface : `http://192.168.1.94:8000`.
+GlitchTip tourne dans la stack. Interface : `http://IP_DU_SERVEUR:8000`.
 
 ### Première mise en place
 
@@ -114,7 +114,7 @@ GlitchTip tourne dans la stack (ADR 0006). Interface : `http://192.168.1.94:8000
 4. Créer une organisation, puis deux projets : plateforme **Node.js / Express** (`homelab-ops-agent-backend`) et **React** (`homelab-ops-agent-frontend`). Copier leur DSN.
 5. Dans `.env` :
    - `VITE_GLITCHTIP_DSN=` le DSN du projet React **tel quel** (le navigateur passe par l'IP du serveur) ;
-   - `GLITCHTIP_DSN=` le DSN du projet backend, **en remplaçant `192.168.1.94:8000` par `glitchtip:8000`** : le backend passe par le réseau Docker interne.
+   - `GLITCHTIP_DSN=` le DSN du projet backend, **en remplaçant `IP_DU_SERVEUR:8000` par `glitchtip:8000`** : le backend passe par le réseau Docker interne.
 6. `docker compose up -d --build` (le DSN du front est figé au build).
 
 ### Vérifier avec une vraie panne
@@ -129,7 +129,7 @@ docker compose start ollama
 
 ## Hermes : interroger le homelab depuis Telegram (MCP)
 
-Hermes (sur l'hôte) appelle les outils de l'agent via `http://localhost:8080/api/mcp` (ADR 0007).
+Hermes (sur l'hôte) appelle les outils de l'agent via `http://localhost:8080/api/mcp`.
 
 1. Générer le jeton dans `.env`, puis le recopier dans les secrets de Hermes :
    ```bash
