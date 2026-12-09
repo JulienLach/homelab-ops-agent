@@ -4,22 +4,35 @@
 
 Un agent IA **auto-hébergé** qui surveille mon homelab. On lui pose une question en français (« un conteneur est-il en panne ? », « Hermes tourne-t-il ? »), il interroge l'état réel de la machine avec des outils en lecture seule, puis répond. Un tableau de bord affiche en continu les ressources du serveur, les services (Orca ADE server, Hermes) et les conteneurs Docker.
 
-Tout tourne sur un mini-PC sous Debian, dans Docker, avec un modèle de langage **local** (Ollama, sur CPU) : 0 € d'API, aucune donnée qui sort de la maison.
+Tout tourne sur un mini-PC sous Debian, dans Docker, avec un modèle de langage **local** (Ollama, sur CPU) : 0 € d'API, aucune donnée qui sort de la maison. Le même serveur héberge **Orca ADE server** (agents de code utilisés depuis mon PC fixe) et **Hermes** (agent personnel sur Telegram) : l'Ops Agent surveille l'ensemble.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    user["Navigateur"] -->|":8080"| nginx["nginx<br/>front React + reverse proxy"]
-    nginx -->|"/api"| backend["Backend Node/Express<br/>+ agent IA"]
-    backend --> ollama["Ollama<br/>LLM local"]
-    backend -->|"lecture seule"| proxy["Proxy Docker"]
-    backend -->|"systemd + HTTP"| services["Orca ADE server<br/>Hermes"]
+    pc["PC fixe<br/>navigateur + Orca Desktop"]
+    phone["Téléphone<br/>Telegram"]
+
+    subgraph hystou["Mini-PC Hystou · Debian"]
+        subgraph stack["Docker Compose · Homelab Ops Agent"]
+            nginx["nginx<br/>reverse proxy"] --> backend["Agent IA<br/>Node/Express"]
+            backend --> ollama["Ollama<br/>LLM local"]
+            backend --> proxy["Proxy Docker<br/>lecture seule"]
+        end
+        orca["Orca ADE server"]
+        hermes["Hermes"]
+    end
+
+    pc -->|":8080"| nginx
+    pc -->|":6768"| orca
+    phone --> telegram["Telegram"]
+    hermes -->|"sortant"| telegram
+    backend -.->|"surveille"| orca
+    backend -.->|"surveille"| hermes
     backend --> sentry["Sentry"]
-    user --> sentry
 ```
 
-Détails, schémas de séquence et choix techniques : **[docs/architecture.md](docs/architecture.md)**.
+Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.md](docs/architecture.md)**.
 
 ## Ce que ce projet met en œuvre
 
