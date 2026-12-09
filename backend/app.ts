@@ -4,6 +4,7 @@ import { apiRateLimit } from "./middleware/rateLimit.js";
 import { securityHeaders } from "./middleware/securityHeaders.js";
 import { chatRouter } from "./routes/chat.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
+import { homelabRouter } from "./routes/homelab.routes.js";
 
 const JSON_BODY_LIMIT = "100kb";
 
@@ -19,6 +20,7 @@ export function createApp(): express.Express {
 
     app.use("/api/health", healthRouter);
     app.use("/api/chat", chatRouter);
+    app.use("/api/homelab", homelabRouter);
 
     app.use(notFoundHandler);
     app.use(errorHandler);

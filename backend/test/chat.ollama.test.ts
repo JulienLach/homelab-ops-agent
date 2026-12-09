@@ -36,7 +36,7 @@ describe("POST /api/chat · Ollama disponible", () => {
             .send({ messages: [{ role: "user", content: "Ping" }] });
 
         expect(response.status).toBe(200);
-        expect(response.body).toEqual({ role: "assistant", content: "Pong" });
+        expect(response.body).toEqual({ role: "assistant", content: "Pong", toolsUsed: [] });
     });
 
     it("ajoute le prompt système côté serveur et désactive le streaming", async () => {
