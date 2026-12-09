@@ -48,6 +48,7 @@ flowchart LR
     phone --> telegram
     hermes -->|"récupère les messages"| telegram
     hermes --> hermesLlm
+    hermes -->|"MCP · localhost:8080"| nginx
     backend -->|"erreurs"| glitchtip
     browser -->|"erreurs JS + interface :8000"| glitchtip
 ```
@@ -64,6 +65,7 @@ Les pointillés représentent la **surveillance** : le timer lit l'état systemd
 | backend → Orca (sonde HTTP) | 6768/TCP | conteneur → hôte | ufw : réseaux Docker (`172.16.0.0/12`) uniquement |
 | Hermes → API Telegram | 443/TCP | sortant | Hermes va chercher les messages : aucun port ouvert depuis Internet. Bot réservé à mon compte Telegram (liste blanche) |
 | Hermes → LLM cloud | 443/TCP | sortant | Clé d'API côté Hermes |
+| Hermes → outils de l'agent (MCP) | 8080/TCP (`/api/mcp`) | hôte → conteneur | Jeton Bearer partagé ; outils en lecture seule ([ADR 0007](adr/0007-outils-mcp-pour-hermes.md)) |
 | Navigateur → GlitchTip (interface + erreurs JS) | 8000/TCP | LAN → Hystou | Port publié par Docker (hors ufw) ; inscription fermée après le premier compte |
 | backend → GlitchTip | 8000/TCP | réseau Docker interne | Jamais par Internet : le suivi d'erreurs est auto-hébergé |
 
@@ -101,6 +103,7 @@ flowchart LR
     backend -->|"sonde HTTP"| orca
     timer -->|"systemctl is-active"| orca
     timer -->|"systemctl is-active"| hermes
+    hermes -->|"POST /api/mcp<br/>jeton Bearer"| nginx
     timer -->|"écrit"| file
     backend -->|"lit (monté :ro)"| file
     backend -->|"erreurs + traces<br/>réseau interne"| glitchtip
@@ -211,6 +214,29 @@ Le backend est **sans état** : c'est le front qui garde l'historique et le renv
 
 Le front appelle `GET /api/homelab` toutes les 30 s. Le backend réunit les mêmes sources que les outils de l'agent (ressources, services, conteneurs) en parallèle. Si une source est en panne (proxy Docker arrêté, timer non installé), elle est simplement marquée indisponible et le reste s'affiche.
 
+### Une question depuis Telegram (Hermes + MCP)
+
+```mermaid
+sequenceDiagram
+    actor U as Moi (téléphone)
+    participant T as Telegram
+    participant H as Hermes (hôte)
+    participant L as LLM de Hermes (cloud)
+    participant B as Backend /api/mcp
+
+    U->>T: "Mes conteneurs tournent ?"
+    H->>T: récupère le message (connexion sortante)
+    H->>L: question + outils MCP disponibles
+    L-->>H: appelle list_containers
+    H->>B: POST /api/mcp (jeton Bearer, via nginx :8080)
+    B-->>H: résultat de l'outil (JSON)
+    H->>L: résultat
+    L-->>H: réponse rédigée
+    H->>T: réponse
+```
+
+Le backend expose les **mêmes 4 outils** que l'agent local, avec le protocole standard **MCP** (*Model Context Protocol*), sur `POST /api/mcp`. Même liste blanche, même code, toujours en lecture seule : un seul schéma Zod par outil produit le JSON Schema donné à Ollama et aux clients MCP. Le serveur est **sans session** (une instance par requête) et répond en JSON simple. Sans `MCP_TOKEN` dans `.env`, la route n'existe pas. Différence importante avec le chat : c'est le **LLM de Hermes, dans le cloud**, qui lit les résultats ([ADR 0007](adr/0007-outils-mcp-pour-hermes.md)).
+
 ## 6. Organisation du backend
 
 ```mermaid
@@ -232,6 +258,7 @@ flowchart LR
 | `backend/services/health.service.ts` | Vérifie qu'Ollama répond et que le modèle est téléchargé |
 | `backend/services/chat.service.ts` | Boucle d'agent : appelle Ollama, exécute les outils demandés, renvoie la réponse |
 | `backend/services/agentTools.ts` | Liste blanche des outils et exécution sans faire planter la requête |
+| `backend/services/mcp.service.ts` + `routes/mcp.routes.ts` | Les mêmes outils exposés en MCP pour Hermes, derrière un jeton Bearer (`middleware/bearerToken.ts`) |
 | `backend/services/ollama.client.ts` | Appel HTTP à Ollama : timeout, validation Zod, erreur 503 lisible |
 | `backend/services/docker.service.ts` | Lecture des conteneurs et logs via le proxy Docker |
 | `backend/services/hostServices.service.ts` | État systemd (fichier de l'hôte) + sondes HTTP |
@@ -270,3 +297,4 @@ flowchart LR
 | [0004](adr/0004-acces-docker-lecture-seule.md) | Accès à Docker via un proxy en lecture seule | Acceptée |
 | [0005](adr/0005-etat-systemd-via-fichier.md) | État des services systemd via un fichier écrit par un timer | Acceptée |
 | [0006](adr/0006-suivi-erreurs-glitchtip.md) | Suivi d'erreurs auto-hébergé avec GlitchTip et le SDK Sentry | Acceptée |
+| [0007](adr/0007-outils-mcp-pour-hermes.md) | Outils de l'agent exposés en MCP pour Hermes | Acceptée |

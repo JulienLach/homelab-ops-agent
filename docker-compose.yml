@@ -27,6 +27,7 @@ services:
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b-q4_K_M}
       GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
+      MCP_TOKEN: ${MCP_TOKEN:-} # jeton attendu par /api/mcp (Hermes). Vide = MCP désactivé
       DOCKER_PROXY_URL: http://docker-proxy:2375
       HOST_STATUS_FILE: /host-status/services.json
       # "-" et non ":-" : absente du .env = valeur par défaut, vide (HTTP_CHECKS=) = aucune sonde

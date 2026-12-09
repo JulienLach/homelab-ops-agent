@@ -6,22 +6,26 @@ import { getHomelabServices } from "./hostServices.service.js";
 import type { ToolDefinition } from "./ollama.client.js";
 import { getSystemResources } from "./system.service.js";
 
-interface AgentTool {
+// Un seul schéma Zod par outil : il valide les arguments et produit le JSON Schema
+// envoyé à Ollama et aux clients MCP (Hermes)
+export interface AgentTool {
     description: string;
-    parameters: Record<string, unknown>;
+    input: z.ZodObject;
     run: (args: Record<string, unknown>) => Promise<unknown>;
 }
 
-const NO_PARAMETERS = { type: "object", properties: {} };
-const containerArgsSchema = z.object({ container: z.string().min(1) });
+const NO_PARAMETERS = z.object({});
+const containerArgsSchema = z.object({
+    container: z.string().min(1).describe("Nom exact du conteneur"),
+});
 
 // Liste blanche : le modèle ne peut appeler QUE ces fonctions, toutes en lecture seule
-const TOOLS = new Map<string, AgentTool>([
+export const AGENT_TOOLS: ReadonlyMap<string, AgentTool> = new Map<string, AgentTool>([
     [
         "get_system_resources",
         {
             description: "CPU, charge, mémoire, disque et uptime du serveur",
-            parameters: NO_PARAMETERS,
+            input: NO_PARAMETERS,
             run: () => getSystemResources(),
         },
     ],
@@ -29,7 +33,7 @@ const TOOLS = new Map<string, AgentTool>([
         "list_services",
         {
             description: "État des services du homelab (Orca ADE server, Hermes...). running = true : le service fonctionne",
-            parameters: NO_PARAMETERS,
+            input: NO_PARAMETERS,
             run: async () => (await getHomelabServices()).map(toAgentService),
         },
     ],
@@ -37,7 +41,7 @@ const TOOLS = new Map<string, AgentTool>([
         "list_containers",
         {
             description: "Liste des conteneurs Docker. running = true : le conteneur fonctionne normalement",
-            parameters: NO_PARAMETERS,
+            input: NO_PARAMETERS,
             run: async () => (await listContainers()).map(toAgentContainer),
         },
     ],
@@ -45,24 +49,20 @@ const TOOLS = new Map<string, AgentTool>([
         "get_container_logs",
         {
             description: "Dernières lignes de logs d'un conteneur Docker, à partir de son nom exact",
-            parameters: {
-                type: "object",
-                properties: { container: { type: "string", description: "Nom exact du conteneur" } },
-                required: ["container"],
-            },
+            input: containerArgsSchema,
             run: (args) => getContainerLogs(containerArgsSchema.parse(args).container),
         },
     ],
 ]);
 
-export const toolDefinitions: ToolDefinition[] = [...TOOLS].map(([name, tool]) => ({
+export const toolDefinitions: ToolDefinition[] = [...AGENT_TOOLS].map(([name, tool]) => ({
     type: "function",
-    function: { name, description: tool.description, parameters: tool.parameters },
+    function: { name, description: tool.description, parameters: z.toJSONSchema(tool.input) },
 }));
 
 // Toujours une réponse texte pour le modèle, même en cas d'erreur : il peut alors l'expliquer
 export async function runTool(name: string, args: Record<string, unknown>): Promise<string> {
-    const tool = TOOLS.get(name);
+    const tool = AGENT_TOOLS.get(name);
     if (!tool) return JSON.stringify({ error: `Outil inconnu : ${name}` });
     try {
         return JSON.stringify(await tool.run(args));
