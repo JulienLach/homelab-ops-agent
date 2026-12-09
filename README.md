@@ -1,10 +1,8 @@
 # Homelab Ops Agent
 
-[![CI](https://github.com/JulienLach/homelab-ops-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/JulienLach/homelab-ops-agent/actions/workflows/ci.yml)
+Agent IA d'exploitation auto-hébergé pour un serveur Linux. Il répond en langage naturel aux questions sur l'état du serveur (ressources, services systemd, conteneurs Docker, logs) en appelant des outils en lecture seule, et expose ces mêmes outils en MCP pour d'autres agents.
 
-Agent IA **auto-hébergé** qui surveille un homelab. On lui pose une question (« un conteneur est-il en panne ? »), il interroge l'état réel du serveur avec des outils en lecture seule, puis répond. Un tableau de bord affiche en continu les ressources, les services de l'hôte et les conteneurs Docker.
-
-Tout tourne sur un mini-PC sous Debian, dans Docker, avec un LLM **local** sur CPU (Ollama) : 0 € d'API, aucune donnée qui sort de la maison. Les mêmes outils sont exposés en **MCP**, pour qu'un autre agent ([Hermes](https://github.com/NousResearch/hermes-agent), sur Telegram) puisse interroger le serveur.
+La stack tourne sous Docker Compose sur un mini-PC Debian : LLM local sur CPU (Ollama), API Node.js / Express, interface React, suivi d'erreurs auto-hébergé (GlitchTip).
 
 ## Architecture
 
@@ -15,9 +13,9 @@ flowchart LR
 
     subgraph server["Mini-PC · Debian"]
         subgraph stack["Docker Compose · Homelab Ops Agent"]
-            nginx["nginx<br/>reverse proxy"] --> backend["Agent IA<br/>Node/Express"]
+            nginx["nginx<br/>interface web + reverse proxy"] --> backend["Agent IA<br/>Node/Express"]
             backend --> ollama["Ollama<br/>LLM local"]
-            backend --> proxy["Proxy Docker<br/>lecture seule"]
+            backend --> proxy["Filtre API Docker<br/>lecture seule"]
             backend -->|"erreurs"| glitchtip["GlitchTip<br/>suivi d'erreurs"]
         end
         orca["Orca ADE server"]

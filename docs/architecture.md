@@ -79,7 +79,7 @@ flowchart LR
             glitchtip["<b>glitchtip</b><br/>suivi d'erreurs"]
         end
         subgraph dapi["réseau interne docker-api"]
-            proxy["<b>docker-proxy</b><br/>GET uniquement"]
+            proxy["<b>docker-proxy</b><br/>filtre API Docker<br/>GET uniquement"]
         end
         subgraph gdb["réseau interne glitchtip-db"]
             pg[("<b>glitchtip-db</b><br/>PostgreSQL 18")]
