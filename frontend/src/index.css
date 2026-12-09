@@ -5,6 +5,7 @@
     --border: #d0d7de;
     --ok: #1a7f37;
     --ko: #cf222e;
+    --accent: #0969da;
     font-family: system-ui, sans-serif;
     color: var(--text);
     background: var(--bg);
@@ -18,6 +19,7 @@
         --border: #30363d;
         --ok: #3fb950;
         --ko: #f85149;
+        --accent: #1f6feb;
     }
 }
 

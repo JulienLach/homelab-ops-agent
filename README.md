@@ -58,7 +58,7 @@ cd frontend && npm install && npm run dev    # Vite, relaie /api vers :3000
 ## Roadmap
 
 - [x] **Étape 1 · Socle** : stack Compose (nginx, backend, Ollama), `/api/health`, Sentry, CI
-- [ ] **Étape 2 · Chat** : `POST /api/chat` vers Ollama, interface de chat
+- [x] **Étape 2 · Chat** : `POST /api/chat` vers Ollama, interface de chat
 - [ ] **Étape 3 · Agent** : boucle de tool calling, outils en lecture seule (conteneurs via proxy, healthchecks HTTP, ressources système)
 - [ ] **Étape 4 · Observabilité** : spans Sentry autour des appels au LLM et des outils
 - [ ] **Étape 5 · Démo** : GIF et captures Sentry dans ce README

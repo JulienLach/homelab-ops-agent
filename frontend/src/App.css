@@ -21,10 +21,6 @@
     padding: 0;
 }
 
-.muted {
-    color: var(--text-muted);
-}
-
 .status-line {
     display: flex;
     align-items: center;
@@ -52,4 +48,64 @@
 
 .error {
     color: var(--ko);
+}
+
+.messages {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.message {
+    padding: 0.6rem 0.9rem;
+    border-radius: 8px;
+    max-width: 85%;
+    white-space: pre-wrap;
+}
+
+.message-user {
+    align-self: flex-end;
+    background: var(--accent);
+    color: #ffffff;
+}
+
+.message-assistant {
+    align-self: flex-start;
+    border: 1px solid var(--border);
+}
+
+.pending {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.chat-form {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.chat-form input {
+    flex: 1;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.chat-form button {
+    padding: 0.5rem 1rem;
+    border: none;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #ffffff;
+    font: inherit;
+    cursor: pointer;
+}
+
+.chat-form button:disabled,
+.chat-form input:disabled {
+    opacity: 0.6;
+    cursor: wait;
 }

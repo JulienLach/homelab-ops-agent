@@ -2,6 +2,7 @@ import express from "express";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
 import { apiRateLimit } from "./middleware/rateLimit.js";
 import { securityHeaders } from "./middleware/securityHeaders.js";
+import { chatRouter } from "./routes/chat.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 
 const JSON_BODY_LIMIT = "100kb";
@@ -17,6 +18,7 @@ export function createApp(): express.Express {
     app.use("/api", apiRateLimit);
 
     app.use("/api/health", healthRouter);
+    app.use("/api/chat", chatRouter);
 
     app.use(notFoundHandler);
     app.use(errorHandler);
