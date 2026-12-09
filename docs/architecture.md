@@ -48,6 +48,7 @@ flowchart LR
     hermes -->|"récupère les messages"| telegram
     hermes --> hermesLlm
     hermes -->|"MCP · localhost:8080"| nginx
+    backend -->|"onglet Hermès · :8642"| hermes
 ```
 
 ### Flux réseau
@@ -97,6 +98,7 @@ flowchart LR
     user -->|":8000 erreurs JS"| glitchtip
     hermes -->|"POST /api/mcp"| nginx
     nginx -->|"/api/*"| backend
+    backend -->|"POST /v1/chat/completions"| hermes
     backend --> ollama
     backend --> proxy --> sock
     backend -->|"erreurs 5xx"| glitchtip --> pg

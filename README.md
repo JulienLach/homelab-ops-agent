@@ -4,6 +4,8 @@ Agent IA d'exploitation auto-hébergé pour un serveur Linux. Il répond en lang
 
 La stack tourne sous Docker Compose sur un mini-PC Debian : LLM local sur CPU (Ollama), API Node.js / Express, interface React, suivi d'erreurs auto-hébergé (GlitchTip).
 
+![Tableau de bord : ressources avec mini-courbes, services de l'hôte, conteneurs avec leurs logs, et l'agent local qui répond après avoir lu les logs d'Ollama](docs/images/dashboard.png)
+
 ## Architecture
 
 ```mermaid
@@ -29,6 +31,7 @@ flowchart LR
     backend -.->|"surveille"| orca
     backend -.->|"surveille"| hermes
     hermes -->|"MCP : outils<br/>lecture seule"| nginx
+    backend -->|"onglet Hermès<br/>API OpenAI"| hermes
 ```
 
 Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.md](docs/architecture.md)**.
@@ -55,6 +58,8 @@ Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.m
 
 ## Démarrage rapide
 
+Lance le tableau de bord, l'agent local et GlitchTip en quelques commandes. Sans le timer de l'hôte, la liste des services reste vide ; Hermes, le serveur MCP et le suivi d'erreurs restent désactivés tant que leurs clés ne sont pas renseignées dans `.env`.
+
 ```bash
 cp .env.example .env
 sed -i "s/^GLITCHTIP_SECRET_KEY=.*/GLITCHTIP_SECRET_KEY=$(openssl rand -hex 32)/" .env
@@ -72,3 +77,7 @@ Puis ouvrir <http://localhost:8080>. Installation complète (timer de l'hôte, G
 cd backend && npm install && npm run dev     # API sur :3000
 cd frontend && npm install && npm run dev    # Vite, relaie /api vers :3000
 ```
+
+## Licence
+
+[MIT](LICENSE)
