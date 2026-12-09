@@ -2,14 +2,16 @@ import { useState, type FormEvent } from "react";
 import { useChat } from "../hooks/useChat";
 import { chatInputSchema } from "../validators/chat";
 
+// Questions proposées quand la conversation est vide
+const SUGGESTIONS = ["Un conteneur est-il en panne ?", "Orca et Hermes tournent-ils ?", "Combien de RAM reste-t-il ?"];
+
 export function Chat() {
     const { messages, loading, error, send } = useChat();
     const [input, setInput] = useState("");
     const [inputError, setInputError] = useState<string | null>(null);
 
-    function handleSubmit(event: FormEvent) {
-        event.preventDefault();
-        const parsed = chatInputSchema.safeParse(input);
+    function ask(question: string) {
+        const parsed = chatInputSchema.safeParse(question);
         if (!parsed.success) {
             setInputError(parsed.error.issues[0]?.message ?? "Message invalide");
             return;
@@ -19,19 +21,40 @@ export function Chat() {
         void send(parsed.data);
     }
 
+    function handleSubmit(event: FormEvent) {
+        event.preventDefault();
+        ask(input);
+    }
+
     return (
-        <section className="card">
-            <h2>Chat avec l'agent</h2>
+        <section className="panel chat" aria-label="Chat avec l'agent">
+            <h2>Agent</h2>
             <ul className="messages">
+                {messages.length === 0 && !loading && (
+                    <li className="empty">
+                        <p className="muted">Pose une question sur l'état du serveur. L'agent interroge ses outils en lecture seule avant de répondre.</p>
+                        <div className="suggestions">
+                            {SUGGESTIONS.map((suggestion) => (
+                                <button key={suggestion} type="button" className="chip" onClick={() => ask(suggestion)}>
+                                    {suggestion}
+                                </button>
+                            ))}
+                        </div>
+                    </li>
+                )}
                 {messages.map((message, index) => (
                     <li key={index} className={`message message-${message.role}`}>
                         {message.content}
                         {message.toolsUsed && message.toolsUsed.length > 0 && (
-                            <span className="tools-used">Outils : {message.toolsUsed.join(", ")}</span>
+                            <span className="tools-used">
+                                {message.toolsUsed.map((tool) => (
+                                    <code key={tool}>{tool}</code>
+                                ))}
+                            </span>
                         )}
                     </li>
                 ))}
-                {loading && <li className="message message-assistant pending">L'agent réfléchit…</li>}
+                {loading && <li className="message message-assistant pending">L'agent interroge le serveur…</li>}
             </ul>
             {error && <p className="error">{error}</p>}
             <form className="chat-form" onSubmit={handleSubmit}>
@@ -42,7 +65,7 @@ export function Chat() {
                     disabled={loading}
                     aria-label="Question"
                 />
-                <button type="submit" disabled={loading}>
+                <button type="submit" className="button button-primary" disabled={loading}>
                     Envoyer
                 </button>
             </form>

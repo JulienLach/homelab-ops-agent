@@ -31,7 +31,7 @@ Pas de base de données (YAGNI : rien à persister pour l'instant).
 | `DOCKER_PROXY_URL` | `docker-compose.yml` | `http://docker-proxy:2375` |
 | `HOST_STATUS_FILE` | `docker-compose.yml` | `/host-status/services.json`, écrit par le timer de l'hôte |
 | `GLITCHTIP_SECRET_KEY`, `GLITCHTIP_DB_PASSWORD` | `.env` racine | Secrets de GlitchTip (`openssl rand -hex 32`), obligatoires pour `docker compose` |
-| `GLITCHTIP_DOMAIN`, `GLITCHTIP_PORT` | `.env` racine | Adresse de GlitchTip vue du navigateur (sert aux DSN) |
+| `GLITCHTIP_DOMAIN`, `GLITCHTIP_PORT` | `.env` racine | Adresse de GlitchTip vue du navigateur (sert aux DSN et au lien « Suivi des erreurs » de l'interface, figé au build) |
 | `GLITCHTIP_DSN` | `.env` racine | DSN du projet backend, hôte remplacé par `glitchtip:8000` (vide = désactivé) |
 | `VITE_GLITCHTIP_DSN` | `.env` racine | DSN du projet frontend, figé au build |
 
