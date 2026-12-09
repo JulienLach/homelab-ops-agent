@@ -21,11 +21,9 @@ cd ~/homelab-ops-agent
 cp .env.example .env
 sed -i "s/^GLITCHTIP_SECRET_KEY=.*/GLITCHTIP_SECRET_KEY=$(openssl rand -hex 32)/" .env
 sed -i "s/^GLITCHTIP_DB_PASSWORD=.*/GLITCHTIP_DB_PASSWORD=$(openssl rand -hex 32)/" .env
-docker compose up -d --build
-docker compose exec ollama ollama pull qwen3.5:4b-q4_K_M   # ~3,3 Go, une seule fois (stocké dans le volume)
 ```
 
-Installer le timer qui publie l'état d'Orca et Hermes (une seule fois) :
+Installer le timer qui publie l'état d'Orca et Hermes, **avant** le premier démarrage : il crée le dossier `host-status/` monté dans le backend, et Compose refuse de démarrer sans lui.
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -33,6 +31,13 @@ cp deploy/systemd/homelab-status.* ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now homelab-status.timer
 cat host-status/services.json     # doit lister Orca et Hermes en "active"
+```
+
+Démarrer la stack :
+
+```bash
+docker compose up -d --build
+docker compose exec ollama ollama pull qwen3.5:4b-q4_K_M   # ~3,3 Go, une seule fois (stocké dans le volume)
 ```
 
 Si **ufw** est actif (`sudo ufw status`), autoriser les réseaux Docker à joindre Orca, sinon sa sonde HTTP échoue :
@@ -88,6 +93,7 @@ git checkout main                 # une fois le correctif poussé
 | « Backend injoignable » | Backend en erreur au démarrage (souvent une variable d'env invalide) | `docker compose logs backend` : l'erreur Zod indique la variable fautive |
 | Réponses très lentes | CPU saturé par le modèle | `docker stats`. Essayer un modèle plus petit via `OLLAMA_MODEL` |
 | Erreur 429 | Rate limit atteint (60 requêtes/min, 10/min pour le chat) | Attendre une minute |
+| `docker compose up` : « bind source path does not exist: …/host-status » | Timer pas encore installé | Installer le timer (« Première installation »), ou `mkdir -p host-status` |
 | « Aucun service : le timer de l'hôte est-il installé ? » | Timer non installé ou pas encore lancé | Voir « Première installation », puis `systemctl --user status homelab-status.timer` |
 | Services en état `unknown` | Le timer n'a pas écrit depuis plus de 2 min | `systemctl --user status homelab-status.service` pour voir l'erreur du script |
 | « Proxy Docker injoignable » | Conteneur `docker-proxy` arrêté, ou accès au socket refusé | `docker compose logs docker-proxy`. Sur « permission denied », voir la note `--privileged` du [README du proxy](https://github.com/Tecnativa/docker-socket-proxy#usage) |

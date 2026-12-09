@@ -12,6 +12,7 @@ SERVICES=(
 
 OUT_DIR="$(cd "$(dirname "$0")/.." && pwd)/host-status"
 TMP_FILE="$OUT_DIR/.services.json.tmp"
+mkdir -p "$OUT_DIR"
 
 entries=()
 for service in "${SERVICES[@]}"; do

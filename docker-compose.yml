@@ -34,7 +34,14 @@ services:
       # "-" et non ":-" : absente du .env = valeur par défaut, vide (HTTP_CHECKS=) = aucune sonde
       HTTP_CHECKS: ${HTTP_CHECKS-Orca ADE server=http://host.docker.internal:6768}
     volumes:
-      - ./host-status:/host-status:ro # écrit par le timer systemd de l'hôte
+      # Écrit par le timer systemd de l'hôte, qui crée le dossier. create_host_path: false :
+      # sans le timer, Compose s'arrête au lieu de créer le dossier en root (illisible pour le timer)
+      - type: bind
+        source: ./host-status
+        target: /host-status
+        read_only: true
+        bind:
+          create_host_path: false
     extra_hosts:
       - "host.docker.internal:host-gateway" # pour joindre les services de l'hôte (Orca)
     networks:
