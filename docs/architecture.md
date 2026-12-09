@@ -8,7 +8,7 @@ Un mini-PC sous Debian 13 (8 CPU, 16 Go de RAM, pas de GPU) héberge trois briqu
 
 - **Homelab Ops Agent** (ce projet) : tableau de bord et agent IA **local** qui surveille le serveur, en lecture seule.
 - **Orca ADE server** : serveur central des agents de code (Claude Code, OpenCode), utilisé depuis Orca Desktop et Orca Mobile sur différentes machines.
-- **Hermes** : agent personnel sur Telegram (LLM cloud), qui peut interroger le homelab via les outils MCP de l'Ops Agent.
+- **Hermes** : agent personnel (LLM cloud) sur Telegram et dans un onglet du chat web, qui peut interroger le homelab via les outils MCP de l'Ops Agent.
 
 ```mermaid
 flowchart LR
@@ -59,10 +59,11 @@ flowchart LR
 | Orca Desktop → Orca ADE server | 6768 | ufw : LAN uniquement, lien d'appairage secret |
 | SSH (administration, déploiement) | 22 | ufw : LAN uniquement |
 | backend → Orca (sonde HTTP) | 6768 | ufw : réseaux Docker (`172.16.0.0/12`) uniquement |
+| backend → API de Hermes (onglet « Hermès » du chat) | 8642 | ufw : réseaux Docker uniquement, clé Bearer gardée côté backend |
 | Hermes → `/api/mcp` | 8080 | Jeton Bearer, outils en lecture seule |
 | Hermes → Telegram, LLM cloud | 443 sortant | Bot limité à une liste blanche d'utilisateurs, clé d'API côté Hermes |
 
-**Aucun port n'est ouvert depuis Internet.** Les ports publiés par Docker contournent ufw : c'est l'absence de redirection sur la box qui les garde dans le LAN. Le chat web, le LLM et le suivi d'erreurs ne sortent pas de la maison. Seul Hermes parle à Internet.
+**Aucun port n'est ouvert depuis Internet.** Les ports publiés par Docker contournent ufw : c'est l'absence de redirection sur la box qui les garde dans le LAN. L'agent local, son LLM et le suivi d'erreurs ne sortent pas de la maison. Seul Hermes parle à Internet (y compris quand on lui parle depuis l'onglet « Hermès »).
 
 ## 2. La stack
 
@@ -181,7 +182,7 @@ sequenceDiagram
 - **Jeton Bearer** comparé à temps constant. Sans `MCP_TOKEN`, la route n'existe pas (404).
 - **Compromis assumé** : ici, c'est le LLM cloud de Hermes qui lit les résultats.
 
-Les autres flux réutilisent les mêmes services : `GET /api/health` (état d'Ollama et du modèle, toujours 200 pour que le front affiche la panne), `GET /api/homelab` (tableau de bord, toutes les 30 s, une source en panne est marquée indisponible sans bloquer les autres) et `GET /api/homelab/containers/:name/logs` (logs d'un conteneur au clic, même fonction et même liste blanche que l'outil de l'agent). Les mini-courbes CPU et RAM sont construites dans le navigateur à partir de ces relevés : rien n'est stocké côté serveur.
+Les autres flux réutilisent les mêmes services : `GET /api/health` (état d'Ollama et du modèle, toujours 200 pour que le front affiche la panne), `GET /api/homelab` (tableau de bord, toutes les 30 s, une source en panne est marquée indisponible sans bloquer les autres) `GET /api/homelab/containers/:name/logs` (logs d'un conteneur au clic, même fonction et même liste blanche que l'outil de l'agent) et `POST /api/hermes/chat` (onglet « Hermès » : relais sans état vers l'API compatible OpenAI de Hermes, qui garde toutes ses capacités ; la clé reste côté backend). Les mini-courbes CPU et RAM sont construites dans le navigateur à partir de ces relevés : rien n'est stocké côté serveur.
 
 ## 5. Organisation du backend
 

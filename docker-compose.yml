@@ -29,6 +29,9 @@ services:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b-q4_K_M}
       GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
       MCP_TOKEN: ${MCP_TOKEN:-} # jeton attendu par /api/mcp (Hermes). Vide = MCP désactivé
+      # Chat Hermes dans l'interface : API compatible OpenAI de Hermes sur l'hôte. Vide = onglet masqué
+      HERMES_API_URL: ${HERMES_API_URL:-}
+      HERMES_API_KEY: ${HERMES_API_KEY:-}
       DOCKER_PROXY_URL: http://docker-proxy:2375
       HOST_STATUS_FILE: /host-status/services.json
       # "-" et non ":-" : absente du .env = valeur par défaut, vide (HTTP_CHECKS=) = aucune sonde
@@ -43,7 +46,7 @@ services:
         bind:
           create_host_path: false
     extra_hosts:
-      - "host.docker.internal:host-gateway" # pour joindre les services de l'hôte (Orca)
+      - "host.docker.internal:host-gateway" # pour joindre les services de l'hôte (Orca, Hermes)
     networks:
       - default
       - docker-api

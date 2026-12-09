@@ -168,3 +168,33 @@ Hermes (sur l'hôte) appelle les outils de l'agent via `http://localhost:8080/ap
 | `curl` renvoie `Route not found` (404) | `MCP_TOKEN` vide dans `.env` | Étape 1, puis `docker compose up -d` |
 | `Jeton invalide` (401) | Jeton différent entre `.env` et `~/.hermes/.env` | Refaire l'étape 1 sans le `grep -q`, en remplaçant la ligne dans `~/.hermes/.env` |
 | Hermes ne voit pas les outils | Config non relue | `systemctl --user restart hermes-gateway`, puis `journalctl --user -u hermes-gateway -n 50` |
+
+## Hermes : chat dans l'interface (onglet « Hermès »)
+
+Le backend relaie la conversation vers l'API compatible OpenAI de Hermes (`/v1/chat/completions`, port 8642). La clé reste côté serveur, jamais dans le navigateur. Hermes y garde **toutes ses capacités** (terminal, web…) et chaque question consomme son API payante : n'importe qui sur le LAN peut ouvrir l'interface, qui n'a pas d'authentification.
+
+1. Activer l'API de Hermes, joignable depuis les conteneurs (par défaut, elle n'écoute que sur `127.0.0.1`) :
+   ```bash
+   KEY=$(openssl rand -hex 32)
+   printf 'API_SERVER_ENABLED=true\nAPI_SERVER_HOST=0.0.0.0\nAPI_SERVER_KEY=%s\n' "$KEY" >> ~/.hermes/.env
+   systemctl --user restart hermes-gateway
+   ```
+2. Si ufw est actif, autoriser uniquement les réseaux Docker (le LAN reste bloqué) :
+   ```bash
+   sudo ufw allow from 172.16.0.0/12 to any port 8642 proto tcp comment 'Docker -> Hermes API (homelab-ops-agent)'
+   ```
+3. Donner la clé au backend, puis redémarrer :
+   ```bash
+   cd ~/homelab-ops-agent
+   grep -q '^HERMES_API_URL=' .env || echo 'HERMES_API_URL=http://host.docker.internal:8642' >> .env
+   grep -q '^HERMES_API_KEY=' .env || echo 'HERMES_API_KEY=' >> .env
+   sed -i "s/^HERMES_API_KEY=.*/HERMES_API_KEY=$(grep '^API_SERVER_KEY=' ~/.hermes/.env | cut -d= -f2)/" .env
+   docker compose up -d
+   ```
+4. Recharger l'interface : l'onglet « Hermès » apparaît dans le panneau de chat.
+
+| Symptôme | Cause probable | Solution |
+|---|---|---|
+| Pas d'onglet « Hermès » | `HERMES_API_URL` ou `HERMES_API_KEY` vide | Étape 3, puis `docker compose up -d` |
+| « Hermes injoignable ou en erreur » | API non activée, n'écoute que sur `127.0.0.1`, ou ufw | `ss -ltn \| grep 8642` doit montrer `0.0.0.0:8642` ; étapes 1 et 2 ; `docker compose logs backend` |
+| Même message, `status: 401` dans les logs backend | Clés différentes | Refaire l'étape 3 |
