@@ -7,4 +7,5 @@ export interface OllamaStatus {
 export interface HealthStatus {
     status: "ok";
     ollama: OllamaStatus;
+    hermes: { enabled: boolean };
 }

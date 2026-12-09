@@ -3,6 +3,7 @@ import { Chat } from "./components/Chat";
 import { HomelabDashboard } from "./components/HomelabDashboard";
 import { useHealth } from "./hooks/useHealth";
 import { useHomelab } from "./hooks/useHomelab";
+import type { HealthStatus } from "./interfaces/health";
 import type { HomelabOverview } from "./interfaces/homelab";
 import { countAlerts } from "./utils/homelabHealth";
 
@@ -19,8 +20,7 @@ function StatusPill({ label, ok, title }: { label: string; ok: boolean; title: s
 }
 
 // Modèle de l'agent : vert seulement si Ollama répond et que le modèle est téléchargé
-function ModelStatus() {
-    const { health, error } = useHealth();
+function ModelStatus({ health, error }: { health: HealthStatus | null; error: string | null }) {
     if (error) return <StatusPill label="Backend injoignable" ok={false} title={error} />;
     if (!health) return <li className="pill">Vérification…</li>;
 
@@ -50,6 +50,7 @@ function AlertIcon() {
 
 export default function App() {
     const { overview, error, history } = useHomelab();
+    const { health, error: healthError } = useHealth();
 
     return (
         <div className="app">
@@ -64,7 +65,7 @@ export default function App() {
                 <div className="header-actions">
                     <ul className="pills" aria-label="État du serveur et de l'agent">
                         <AlertsSummary overview={overview} />
-                        <ModelStatus />
+                        <ModelStatus health={health} error={healthError} />
                     </ul>
                     {GLITCHTIP_URL && (
                         <a
@@ -84,7 +85,7 @@ export default function App() {
 
             <main className="layout">
                 <HomelabDashboard overview={overview} error={error} history={history} />
-                <Chat />
+                <Chat hermesEnabled={health?.hermes.enabled ?? false} />
             </main>
         </div>
     );
