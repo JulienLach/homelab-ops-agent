@@ -5,3 +5,4 @@ logs/
 .env
 host-status/*
 !host-status/.gitkeep
+.claude/
