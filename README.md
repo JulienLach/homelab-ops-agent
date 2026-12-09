@@ -77,3 +77,7 @@ Puis ouvrir <http://localhost:8080>. Installation complète (timer de l'hôte, G
 cd backend && npm install && npm run dev     # API sur :3000
 cd frontend && npm install && npm run dev    # Vite, relaie /api vers :3000
 ```
+
+## Licence
+
+[MIT](LICENSE)
