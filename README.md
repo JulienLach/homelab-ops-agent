@@ -49,6 +49,12 @@ Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.m
 | Observabilité | Suivi d'erreurs **auto-hébergé** avec GlitchTip, instrumenté avec le SDK Sentry (backend + frontend), logs JSON (Winston) |
 | Documentation | Schémas Mermaid, choix techniques argumentés, runbook d'exploitation |
 
+### Observabilité
+
+Les erreurs du backend et du frontend remontent dans GlitchTip, auto-hébergé dans la stack : une issue par erreur, regroupée avec son nombre d'occurrences et sa tendance.
+
+![GlitchTip : issues non résolues remontées par le frontend et le backend](docs/images/glitchtip.png)
+
 ## Stack
 
 - **Backend** : Node.js 26 (LTS), Express 5, TypeScript strict, Zod, Winston, Vitest
