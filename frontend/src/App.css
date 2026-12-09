@@ -554,3 +554,64 @@ meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
     background: var(--bg-hover);
     color: var(--text);
 }
+
+/* Réponses des agents rendues en Markdown (components/Markdown.tsx) */
+.message .markdown {
+    display: grid;
+    gap: 0.5rem;
+    white-space: normal;
+}
+
+.markdown p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.markdown .md-heading {
+    font-weight: 600;
+}
+
+.markdown ul,
+.markdown ol {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.markdown code {
+    padding: 0.05rem 0.3rem;
+    border-radius: 4px;
+    background: var(--bg-primary);
+    font-family: var(--font-mono);
+    font-size: 0.82em;
+}
+
+.markdown pre {
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    overflow-x: auto;
+    border-radius: 6px;
+    background: var(--bg-primary);
+}
+
+.markdown pre code {
+    padding: 0;
+    background: none;
+}
+
+.markdown ul {
+    list-style: disc; /* les listes de l'interface sont sans puces par défaut */
+}
+
+.markdown ol {
+    list-style: decimal;
+}
+
+.markdown li::marker {
+    color: var(--text-muted);
+}
+
+.markdown a {
+    color: var(--accent);
+}
