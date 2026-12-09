@@ -6,8 +6,8 @@ export function notFoundHandler(_req: Request, _res: Response, next: NextFunctio
     next(createError(404, "Route not found"));
 }
 
-// Seul middleware d'erreur, monté en dernier. Les erreurs 5xx sont aussi remontées à Sentry
-// par son intégration Express (automatique dès que Sentry.init a tourné)
+// Seul middleware d'erreur, monté en dernier. Les erreurs 5xx sont aussi envoyées à GlitchTip
+// par l'intégration Express du SDK (automatique dès que Sentry.init a tourné dans instrument.ts)
 export function errorHandler(error: unknown, req: Request, res: Response, _next: NextFunction): void {
     if (isHttpError(error) && error.expose) {
         res.status(error.status).json({ error: error.message });

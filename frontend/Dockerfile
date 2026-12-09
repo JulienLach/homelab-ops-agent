@@ -1,11 +1,11 @@
-# Étape 1 : build Vite (le DSN Sentry du front est figé dans le JS au moment du build)
+# Étape 1 : build Vite (le DSN GlitchTip du front est figé dans le JS au moment du build)
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-ARG VITE_SENTRY_DSN=""
-ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
+ARG VITE_GLITCHTIP_DSN=""
+ENV VITE_GLITCHTIP_DSN=$VITE_GLITCHTIP_DSN
 RUN npm run build
 
 # Étape 2 : nginx sert les fichiers statiques et fait reverse proxy vers le backend

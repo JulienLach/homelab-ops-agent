@@ -50,5 +50,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - run: cp .env.example .env # valeurs vides : suffit pour valider et construire
       - run: docker compose config --quiet
       - run: docker compose build

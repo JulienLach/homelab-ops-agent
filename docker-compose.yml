@@ -10,7 +10,7 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        VITE_GLITCHTIP_DSN: ${VITE_GLITCHTIP_DSN:-}
     ports:
       - "${APP_PORT:-8080}:80" # SEUL port exposé sur la machine
     depends_on:
@@ -26,7 +26,7 @@ services:
       PORT: 3000
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b-q4_K_M}
-      SENTRY_DSN: ${SENTRY_DSN:-}
+      GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
       DOCKER_PROXY_URL: http://docker-proxy:2375
       HOST_STATUS_FILE: /host-status/services.json
       # "-" et non ":-" : absente du .env = valeur par défaut, vide (HTTP_CHECKS=) = aucune sonde
@@ -63,10 +63,55 @@ services:
       - docker-api
     restart: unless-stopped
 
+  # = docker run -d -p 8000:8000 -e SERVER_ROLE=all_in_one ... glitchtip/glitchtip:6
+  # Suivi d'erreurs auto-hébergé, compatible avec le SDK Sentry (ADR 0006)
+  glitchtip:
+    image: glitchtip/glitchtip:6 # version majeure figée (voir glitchtip.com/blog avant de monter)
+    ports:
+      - "${GLITCHTIP_PORT:-8000}:8000" # interface web + réception des erreurs du navigateur
+    environment:
+      SERVER_ROLE: all_in_one # serveur web et worker dans un seul conteneur (~512 Mo de RAM)
+      DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD?à définir dans .env}@glitchtip-db:5432/glitchtip
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY?à définir dans .env}
+      GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:-http://localhost:8000} # sert à générer les DSN et les liens
+      DEFAULT_FROM_EMAIL: glitchtip@homelab.local
+      EMAIL_URL: consolemail:// # pas d'envoi d'e-mails : ils s'affichent dans les logs du conteneur
+      VALKEY_URL: "" # pas de Valkey : file de tâches et cache dans PostgreSQL, moins de RAM
+      ENABLE_USER_REGISTRATION: "False" # seul le premier compte peut s'inscrire
+      GLITCHTIP_ENABLE_UPTIME: "False" # fonctions non utilisées, désactivées pour économiser la RAM
+      GLITCHTIP_ENABLE_LOGS: "False"
+    volumes:
+      - glitchtip-uploads:/code/uploads
+    networks:
+      - default # joignable par le backend sous le nom "glitchtip"
+      - glitchtip-db
+    depends_on:
+      - glitchtip-db
+    restart: unless-stopped
+
+  # = docker run -d -v glitchtip-pg:/var/lib/postgresql --network glitchtip-db postgres:18
+  glitchtip-db:
+    image: postgres:18
+    command: -c max_locks_per_transaction=512 # requis par les tables partitionnées de GlitchTip
+    environment:
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: ${GLITCHTIP_DB_PASSWORD?à définir dans .env}
+      POSTGRES_DB: glitchtip
+    volumes:
+      - glitchtip-pg:/var/lib/postgresql
+    networks:
+      - glitchtip-db # réseau interne : seul GlitchTip voit sa base
+    restart: unless-stopped
+
 volumes:
   ollama-data:
+  glitchtip-pg:
+  glitchtip-uploads:
 
 networks:
   # Réseau interne, sans accès Internet : seuls le backend et le proxy Docker s'y trouvent
   docker-api:
+    internal: true
+  # Réseau interne de GlitchTip et de sa base PostgreSQL
+  glitchtip-db:
     internal: true

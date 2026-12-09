@@ -1,33 +1,28 @@
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sendJson, startFakeServer, type FakeServer } from "./helpers/fakeServer.js";
 
 // Faux serveur Ollama en vrai HTTP : on vérifie ce que le backend lui envoie et ce qu'il renvoie
-let fakeOllama: Server;
-let receivedBody: { model: string; stream: boolean; think: boolean; messages: { role: string; content: string }[] };
+interface OllamaRequest {
+    model: string;
+    stream: boolean;
+    think: boolean;
+    messages: { role: string; content: string }[];
+}
+
+let fakeOllama: FakeServer;
 let app: import("express").Express;
 
 beforeAll(async () => {
-    fakeOllama = createServer((req, res) => {
-        let raw = "";
-        req.on("data", (chunk) => (raw += chunk));
-        req.on("end", () => {
-            receivedBody = JSON.parse(raw);
-            res.setHeader("Content-Type", "application/json");
-            res.end(JSON.stringify({ message: { role: "assistant", content: "Pong" }, done: true }));
-        });
-    });
-    await new Promise<void>((resolve) => fakeOllama.listen(0, "127.0.0.1", resolve));
-    const { port } = fakeOllama.address() as AddressInfo;
-    process.env.OLLAMA_URL = `http://127.0.0.1:${port}`;
+    fakeOllama = await startFakeServer((_req, _body, res) =>
+        sendJson(res, { message: { role: "assistant", content: "Pong" }, done: true }),
+    );
+    process.env.OLLAMA_URL = fakeOllama.url;
     // Import après avoir changé l'env : la config est lue au chargement du module
     app = (await import("../app.js")).createApp();
 });
 
-afterAll(() => {
-    fakeOllama.close();
-});
+afterAll(() => fakeOllama.close());
 
 describe("POST /api/chat · Ollama disponible", () => {
     it("renvoie la réponse du modèle", async () => {
@@ -44,6 +39,7 @@ describe("POST /api/chat · Ollama disponible", () => {
             .post("/api/chat")
             .send({ messages: [{ role: "user", content: "Ping" }] });
 
+        const receivedBody = fakeOllama.requests.at(-1)?.body as OllamaRequest;
         expect(receivedBody.stream).toBe(false);
         expect(receivedBody.think).toBe(false);
         expect(receivedBody.model).toBe("qwen3.5:4b-q4_K_M");
