@@ -29,7 +29,8 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
       DOCKER_PROXY_URL: http://docker-proxy:2375
       HOST_STATUS_FILE: /host-status/services.json
-      HTTP_CHECKS: ${HTTP_CHECKS:-Orca ADE server=http://host.docker.internal:6768}
+      # "-" et non ":-" : absente du .env = valeur par défaut, vide (HTTP_CHECKS=) = aucune sonde
+      HTTP_CHECKS: ${HTTP_CHECKS-Orca ADE server=http://host.docker.internal:6768}
     volumes:
       - ./host-status:/host-status:ro # écrit par le timer systemd de l'hôte (ADR 0005)
     extra_hosts:

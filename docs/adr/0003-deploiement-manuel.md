@@ -11,7 +11,7 @@ Il faut mettre à jour la stack sur le Hystou après chaque changement. Un dépl
 La CI (GitHub Actions) vérifie tout automatiquement. Le déploiement se fait à la main, une fois la CI verte :
 
 ```bash
-ssh julien@192.168.1.95
+ssh julien@192.168.1.94
 cd ~/homelab-ops-agent && git pull && docker compose up -d --build
 ```
 
