@@ -17,8 +17,8 @@ const envSchema = z.object({
         .default("")
         .transform(parseHttpChecks)
         .pipe(z.array(z.object({ name: z.string().min(1), url: z.url() }))),
-    // Vide = Sentry désactivé (dev local, CI)
-    SENTRY_DSN: z
+    // DSN du projet backend dans GlitchTip. Vide = suivi d'erreurs désactivé (dev local, CI)
+    GLITCHTIP_DSN: z
         .string()
         .optional()
         .transform((value) => value || undefined),

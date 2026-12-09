@@ -29,7 +29,7 @@ flowchart LR
     hermes -->|"sortant"| telegram
     backend -.->|"surveille"| orca
     backend -.->|"surveille"| hermes
-    backend --> sentry["Sentry"]
+    backend -->|"erreurs"| glitchtip["GlitchTip<br/>suivi d'erreurs"]
 ```
 
 Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.md](docs/architecture.md)**.
@@ -42,7 +42,7 @@ Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.m
 | Conteneurs | Docker Compose, Dockerfiles multi-stage, healthchecks, seul nginx exposé |
 | Réseau et sécurité | nginx en reverse proxy, réseaux Docker privés, accès Docker en lecture seule via proxy, aucun accès à systemd depuis les conteneurs |
 | CI | GitHub Actions : lint, build, tests, `npm audit`, build des images |
-| Observabilité | Sentry (erreurs + traces) côté backend et frontend, logs JSON (Winston) |
+| Observabilité | Suivi d'erreurs **auto-hébergé** avec GlitchTip, instrumenté avec le SDK Sentry (backend + frontend), logs JSON (Winston), [choix documenté](docs/adr/0006-suivi-erreurs-glitchtip.md) |
 | Documentation | Schémas Mermaid, décisions d'architecture (ADR), runbook d'exploitation |
 
 ## Stack
@@ -50,7 +50,7 @@ Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.m
 - **Backend** : Node.js 24, Express 5, TypeScript strict, Zod, Winston, Vitest
 - **Frontend** : React, Vite, TypeScript
 - **Infra** : Docker Compose, nginx, Ollama
-- **Monitoring** : Sentry
+- **Monitoring** : GlitchTip auto-hébergé (SDK Sentry), PostgreSQL
 
 ## Démarrage rapide
 
@@ -71,9 +71,10 @@ cd frontend && npm install && npm run dev    # Vite, relaie /api vers :3000
 
 ## Roadmap
 
-- [x] **Étape 1 · Socle** : stack Compose (nginx, backend, Ollama), `/api/health`, Sentry, CI
+- [x] **Étape 1 · Socle** : stack Compose (nginx, backend, Ollama), `/api/health`, CI
 - [x] **Étape 2 · Chat** : `POST /api/chat` vers Ollama, interface de chat
 - [x] **Étape 3 · Agent** : boucle de tool calling, 4 outils en lecture seule, tableau de bord du homelab (ressources, Orca, Hermes, conteneurs)
-- [ ] **Étape 4 · Hermes** : interroger l'agent depuis Telegram, en branchant ses outils sur Hermes (MCP)
-- [ ] **Étape 5 · Observabilité** : spans Sentry autour des appels au LLM et des outils
-- [ ] **Étape 6 · Démo** : GIF et captures Sentry dans ce README
+- [x] **Étape 4 · Suivi d'erreurs** : GlitchTip auto-hébergé, branché sur le backend et le frontend
+- [ ] **Étape 5 · Hermes** : interroger l'agent depuis Telegram, en branchant ses outils sur Hermes (MCP)
+- [ ] **Étape 6 · Traces** : spans autour des appels au LLM et des outils, visibles dans GlitchTip
+- [ ] **Étape 7 · Démo** : GIF et captures GlitchTip dans ce README

@@ -4,10 +4,10 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
-// DSN injecté au build (VITE_SENTRY_DSN) : vide = Sentry désactivé
-const sentryDsn = import.meta.env.VITE_SENTRY_DSN;
-if (sentryDsn) {
-    Sentry.init({ dsn: sentryDsn, environment: import.meta.env.MODE });
+// SDK Sentry, compatible GlitchTip (ADR 0006). DSN figé au build : vide = suivi d'erreurs désactivé
+const glitchtipDsn = import.meta.env.VITE_GLITCHTIP_DSN;
+if (glitchtipDsn) {
+    Sentry.init({ dsn: glitchtipDsn, environment: import.meta.env.MODE });
 }
 
 createRoot(document.getElementById("root")!).render(
