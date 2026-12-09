@@ -7,7 +7,7 @@ Comment le projet s'insère dans le homelab, ce qui tourne où, et pourquoi. Les
 Un mini-PC sous Debian 13 (8 CPU, 16 Go de RAM, pas de GPU) héberge trois briques :
 
 - **Homelab Ops Agent** (ce projet) : tableau de bord et agent IA **local** qui surveille le serveur, en lecture seule.
-- **Orca ADE server** : agents de code (Claude Code, OpenCode) pilotés depuis un poste de travail avec Orca Desktop.
+- **Orca ADE server** : serveur central des agents de code (Claude Code, OpenCode), utilisé depuis Orca Desktop et Orca Mobile sur différentes machines.
 - **Hermes** : agent personnel sur Telegram (LLM cloud), qui peut interroger le homelab via les outils MCP de l'Ops Agent.
 
 ```mermaid
@@ -181,7 +181,7 @@ sequenceDiagram
 - **Jeton Bearer** comparé à temps constant. Sans `MCP_TOKEN`, la route n'existe pas (404).
 - **Compromis assumé** : ici, c'est le LLM cloud de Hermes qui lit les résultats.
 
-Les deux autres flux réutilisent les mêmes services : `GET /api/health` (état d'Ollama et du modèle, toujours 200 pour que le front affiche la panne) et `GET /api/homelab` (tableau de bord, toutes les 30 s, une source en panne est marquée indisponible sans bloquer les autres).
+Les autres flux réutilisent les mêmes services : `GET /api/health` (état d'Ollama et du modèle, toujours 200 pour que le front affiche la panne), `GET /api/homelab` (tableau de bord, toutes les 30 s, une source en panne est marquée indisponible sans bloquer les autres) et `GET /api/homelab/containers/:name/logs` (logs d'un conteneur au clic, même fonction et même liste blanche que l'outil de l'agent). Les mini-courbes CPU et RAM sont construites dans le navigateur à partir de ces relevés : rien n'est stocké côté serveur.
 
 ## 5. Organisation du backend
 

@@ -25,5 +25,10 @@ export function useChat() {
         }
     }
 
-    return { messages, loading, error, send };
+    function reset() {
+        setMessages([]);
+        setError(null);
+    }
+
+    return { messages, loading, error, send, reset };
 }

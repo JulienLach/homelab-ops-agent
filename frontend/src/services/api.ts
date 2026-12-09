@@ -23,6 +23,10 @@ export function getHomelab(): Promise<HomelabOverview> {
     return request<HomelabOverview>("/homelab");
 }
 
+export function getContainerLogs(name: string): Promise<{ container: string; logs: string }> {
+    return request(`/homelab/containers/${encodeURIComponent(name)}/logs`);
+}
+
 // On n'envoie que role + content : toolsUsed est une info d'affichage
 export function sendChat(messages: ChatMessage[]): Promise<ChatMessage> {
     return request<ChatMessage>("/chat", {
