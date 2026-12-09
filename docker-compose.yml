@@ -25,7 +25,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       OLLAMA_URL: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b-q4_K_M}
       SENTRY_DSN: ${SENTRY_DSN:-}
       DOCKER_PROXY_URL: http://docker-proxy:2375
       HOST_STATUS_FILE: /host-status/services.json

@@ -23,7 +23,7 @@ Pas de base de données (YAGNI : rien à persister pour l'instant).
 | Variable | Où | Rôle |
 |---|---|---|
 | `APP_PORT` | `.env` racine | Port publié par nginx (défaut 8080) |
-| `OLLAMA_MODEL` | `.env` racine | Modèle Ollama (défaut `llama3.2:3b`) |
+| `OLLAMA_MODEL` | `.env` racine | Modèle Ollama (défaut `qwen3.5:4b-q4_K_M`) |
 | `OLLAMA_URL` | `docker-compose.yml` | `http://ollama:11434` en Docker, `http://localhost:11434` en dev |
 | `HTTP_CHECKS` | `.env` racine | Services sondés en HTTP : `Nom=url,Nom=url` |
 | `DOCKER_PROXY_URL` | `docker-compose.yml` | `http://docker-proxy:2375` |

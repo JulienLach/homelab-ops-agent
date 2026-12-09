@@ -20,7 +20,7 @@ git clone https://github.com/JulienLach/homelab-ops-agent.git ~/homelab-ops-agen
 cd ~/homelab-ops-agent
 cp .env.example .env              # puis remplir les DSN Sentry (facultatif)
 docker compose up -d --build
-docker compose exec ollama ollama pull llama3.2:3b   # ~2 Go, une seule fois (stocké dans le volume)
+docker compose exec ollama ollama pull qwen3.5:4b-q4_K_M   # ~3,3 Go, une seule fois (stocké dans le volume)
 ```
 
 Installer le timer qui publie l'état d'Orca et Hermes (une seule fois, ADR 0005) :

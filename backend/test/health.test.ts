@@ -11,7 +11,7 @@ describe("GET /api/health", () => {
         expect(response.status).toBe(200);
         expect(response.body).toEqual({
             status: "ok",
-            ollama: { reachable: false, model: "llama3.2:3b", modelReady: false },
+            ollama: { reachable: false, model: "qwen3.5:4b-q4_K_M", modelReady: false },
         });
     });
 
