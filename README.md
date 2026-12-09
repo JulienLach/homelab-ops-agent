@@ -57,6 +57,7 @@ Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.m
 cp .env.example .env
 sed -i "s/^GLITCHTIP_SECRET_KEY=.*/GLITCHTIP_SECRET_KEY=$(openssl rand -hex 32)/" .env
 sed -i "s/^GLITCHTIP_DB_PASSWORD=.*/GLITCHTIP_DB_PASSWORD=$(openssl rand -hex 32)/" .env
+mkdir -p host-status   # rempli par le timer systemd de l'hôte (voir le runbook)
 docker compose up -d --build
 docker compose exec ollama ollama pull qwen3.5:4b-q4_K_M
 ```

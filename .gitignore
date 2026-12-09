@@ -3,6 +3,5 @@ dist/
 coverage/
 logs/
 .env
-host-status/*
-!host-status/.gitkeep
+host-status/
 .claude/
