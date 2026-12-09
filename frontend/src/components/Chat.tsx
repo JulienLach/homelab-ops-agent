@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useChat } from "../hooks/useChat";
+import { Markdown } from "./Markdown";
 import { sendChat, sendHermesChat } from "../services/api";
 import { chatInputSchema } from "../validators/chat";
 
@@ -117,7 +118,7 @@ export function Chat({ hermesEnabled }: { hermesEnabled: boolean }) {
                 )}
                 {messages.map((message, index) => (
                     <li key={index} className={`message message-${message.role}`}>
-                        {message.content}
+                        {message.role === "assistant" ? <Markdown text={message.content} /> : message.content}
                         {message.toolsUsed && message.toolsUsed.length > 0 && (
                             <span className="tools-used">
                                 {message.toolsUsed.map((tool) => (
