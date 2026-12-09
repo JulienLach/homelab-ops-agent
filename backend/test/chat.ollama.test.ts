@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 // Faux serveur Ollama en vrai HTTP : on vérifie ce que le backend lui envoie et ce qu'il renvoie
 let fakeOllama: Server;
-let receivedBody: { model: string; stream: boolean; messages: { role: string; content: string }[] };
+let receivedBody: { model: string; stream: boolean; think: boolean; messages: { role: string; content: string }[] };
 let app: import("express").Express;
 
 beforeAll(async () => {
@@ -39,12 +39,13 @@ describe("POST /api/chat · Ollama disponible", () => {
         expect(response.body).toEqual({ role: "assistant", content: "Pong", toolsUsed: [] });
     });
 
-    it("ajoute le prompt système côté serveur et désactive le streaming", async () => {
+    it("ajoute le prompt système côté serveur, désactive le streaming et la réflexion", async () => {
         await request(app)
             .post("/api/chat")
             .send({ messages: [{ role: "user", content: "Ping" }] });
 
         expect(receivedBody.stream).toBe(false);
+        expect(receivedBody.think).toBe(false);
         expect(receivedBody.model).toBe("llama3.2:3b");
         expect(receivedBody.messages[0]?.role).toBe("system");
         expect(receivedBody.messages[1]).toEqual({ role: "user", content: "Ping" });

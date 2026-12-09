@@ -39,7 +39,10 @@ export async function ollamaChat(
     timeoutMs: number,
 ): Promise<AssistantMessage> {
     if (timeoutMs <= 0) throw modelUnavailable();
-    const response = await postChat({ model: env.OLLAMA_MODEL, messages, tools, stream: false }, timeoutMs);
+    // think: false : les modèles "thinking" (Qwen 3.5...) réfléchissent par défaut, des centaines de tokens
+    // en plus à chaque tour : trop lent sur CPU. Sans effet sur un modèle qui ne sait pas réfléchir.
+    const body = { model: env.OLLAMA_MODEL, messages, tools, stream: false, think: false };
+    const response = await postChat(body, timeoutMs);
     if (!response.ok) {
         logger.warn("Ollama chat failed", { status: response.status });
         throw modelUnavailable();
