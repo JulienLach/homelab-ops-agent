@@ -8,7 +8,7 @@ const MAX_TOOL_ROUNDS = 4;
 const AGENT_DEADLINE_MS = 100_000;
 
 const SYSTEM_PROMPT =
-    "Tu es Homelab Ops Agent, l'assistant d'un serveur maison sous Debian (mini-PC Hystou). " +
+    "Tu es Homelab Ops Agent, l'assistant d'un serveur maison sous Debian (mini-PC). " +
     "Il fait tourner des conteneurs Docker et des services comme Orca ADE server et Hermes. " +
     "Pour toute question sur l'état du serveur (ressources, services, conteneurs, logs), " +
     "appelle d'abord les outils : n'invente jamais un état. Si un outil renvoie une erreur, dis-le. " +

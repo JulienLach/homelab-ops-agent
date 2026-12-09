@@ -15,7 +15,7 @@ export interface SystemResources {
     uptimeHours: number;
 }
 
-// Un conteneur partage le noyau de l'hôte : /proc/meminfo, loadavg et uptime sont ceux du Hystou
+// Un conteneur partage le noyau de l'hôte : /proc/meminfo, loadavg et uptime sont ceux de l'hôte
 export async function getSystemResources(): Promise<SystemResources> {
     return {
         cpuCount: os.cpus().length,
@@ -43,7 +43,7 @@ async function getMemory(): Promise<SystemResources["memory"]> {
     };
 }
 
-// Le dossier host-status est monté depuis l'hôte : statfs dessus donne le disque du Hystou
+// Le dossier host-status est monté depuis l'hôte : statfs dessus donne le disque de l'hôte
 async function getDisk(): Promise<SystemResources["disk"]> {
     try {
         const stats = await statfs(path.dirname(env.HOST_STATUS_FILE));

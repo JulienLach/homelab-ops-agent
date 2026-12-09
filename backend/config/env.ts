@@ -7,9 +7,9 @@ const envSchema = z.object({
     LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).default("info"),
     OLLAMA_URL: z.url().default("http://localhost:11434"),
     OLLAMA_MODEL: z.string().min(1).default("qwen3.5:4b-q4_K_M"),
-    // Proxy Docker en lecture seule (ADR 0004)
+    // Proxy Docker en lecture seule
     DOCKER_PROXY_URL: z.url().default("http://localhost:2375"),
-    // JSON écrit par le timer systemd de l'hôte (scripts/host-status.sh, ADR 0005)
+    // JSON écrit par le timer systemd de l'hôte (scripts/host-status.sh)
     HOST_STATUS_FILE: z.string().min(1).default("/host-status/services.json"),
     // "Nom=url,Nom=url" : services à sonder en HTTP (ex : Orca ADE server=http://host.docker.internal:6768)
     HTTP_CHECKS: z

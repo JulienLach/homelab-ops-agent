@@ -33,7 +33,7 @@ services:
       # "-" et non ":-" : absente du .env = valeur par défaut, vide (HTTP_CHECKS=) = aucune sonde
       HTTP_CHECKS: ${HTTP_CHECKS-Orca ADE server=http://host.docker.internal:6768}
     volumes:
-      - ./host-status:/host-status:ro # écrit par le timer systemd de l'hôte (ADR 0005)
+      - ./host-status:/host-status:ro # écrit par le timer systemd de l'hôte
     extra_hosts:
       - "host.docker.internal:host-gateway" # pour joindre les services de l'hôte (Orca)
     networks:
@@ -52,7 +52,7 @@ services:
     restart: unless-stopped
 
   # = docker run -d -v /var/run/docker.sock:/var/run/docker.sock:ro -e CONTAINERS=1 --network docker-api tecnativa/docker-socket-proxy:3.4
-  # Seul conteneur qui touche au socket Docker, et il n'accepte que des lectures (ADR 0004)
+  # Seul conteneur qui touche au socket Docker, et il n'accepte que des lectures
   docker-proxy:
     image: tecnativa/docker-socket-proxy:3.4
     environment:
@@ -65,7 +65,7 @@ services:
     restart: unless-stopped
 
   # = docker run -d -p 8000:8000 -e SERVER_ROLE=all_in_one ... glitchtip/glitchtip:6
-  # Suivi d'erreurs auto-hébergé, compatible avec le SDK Sentry (ADR 0006)
+  # Suivi d'erreurs auto-hébergé, compatible avec le SDK Sentry
   glitchtip:
     image: glitchtip/glitchtip:6 # version majeure figée (voir glitchtip.com/blog avant de monter)
     ports:
