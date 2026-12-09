@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { env } from "../config/env.js";
+import { isHermesEnabled } from "./hermes.service.js";
 
 const OLLAMA_TIMEOUT_MS = 2000;
 
@@ -17,10 +18,11 @@ export interface OllamaStatus {
 export interface HealthStatus {
     status: "ok";
     ollama: OllamaStatus;
+    hermes: { enabled: boolean }; // le front n'affiche l'onglet Hermes que s'il est configuré
 }
 
 export async function getHealth(): Promise<HealthStatus> {
-    return { status: "ok", ollama: await checkOllama() };
+    return { status: "ok", ollama: await checkOllama(), hermes: { enabled: isHermesEnabled() } };
 }
 
 async function checkOllama(): Promise<OllamaStatus> {

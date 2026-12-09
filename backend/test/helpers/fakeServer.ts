@@ -3,11 +3,11 @@ import type { AddressInfo } from "node:net";
 
 export interface FakeServer {
     url: string;
-    requests: { url: string; body: unknown }[];
+    requests: { url: string; headers: IncomingMessage["headers"]; body: unknown }[];
     close: () => void;
 }
 
-// Vrai serveur HTTP local qui joue le rôle d'Ollama ou de l'API Docker dans les tests
+// Vrai serveur HTTP local qui joue le rôle d'Ollama, de l'API Docker ou de Hermes dans les tests
 export async function startFakeServer(
     handler: (req: IncomingMessage, body: unknown, res: ServerResponse) => void,
 ): Promise<FakeServer> {
@@ -17,7 +17,7 @@ export async function startFakeServer(
         req.on("data", (chunk) => (raw += chunk));
         req.on("end", () => {
             const body = raw ? JSON.parse(raw) : null;
-            requests.push({ url: req.url ?? "", body });
+            requests.push({ url: req.url ?? "", headers: req.headers, body });
             handler(req, body, res);
         });
     });
