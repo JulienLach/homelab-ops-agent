@@ -15,7 +15,10 @@ let docker: typeof import("../services/docker.service.js");
 beforeAll(async () => {
     fakeDocker = await startFakeServer((req, _body, res) => {
         if (req.url?.startsWith("/containers/json")) {
-            sendJson(res, [{ Id: "abc123", Names: ["/hermes-db"], Image: "postgres:17", State: "running", Status: "Up 2 hours" }]);
+            sendJson(res, [
+                { Id: "abc123", Names: ["/hermes-db"], Image: "postgres:17", State: "running", Status: "Up 2 hours" },
+                { Id: "def456", Names: ["/homelab-ops-agent-backend-1"], Image: "backend", State: "running", Status: "Up 1 hour" },
+            ]);
             return;
         }
         res.end(Buffer.concat([frame(1, "ready\n"), frame(2, "warning: disk\n")]));
@@ -40,6 +43,7 @@ describe("API Docker via le proxy", () => {
     it("liste les conteneurs sans le / initial des noms", async () => {
         expect(await docker.listContainers()).toEqual([
             { name: "hermes-db", image: "postgres:17", state: "running", status: "Up 2 hours" },
+            { name: "homelab-ops-agent-backend-1", image: "backend", state: "running", status: "Up 1 hour" },
         ]);
     });
 
@@ -48,6 +52,16 @@ describe("API Docker via le proxy", () => {
             container: "hermes-db",
             logs: "ready\nwarning: disk\n",
         });
+    });
+
+    it("accepte un nom court s'il ne désigne qu'un conteneur", async () => {
+        const result = await docker.getContainerLogs("backend");
+        expect(result.container).toBe("homelab-ops-agent-backend-1");
+        expect(fakeDocker.requests.at(-1)?.url).toContain("/containers/homelab-ops-agent-backend-1/logs");
+    });
+
+    it("refuse un nom court qui désigne plusieurs conteneurs", async () => {
+        await expect(docker.getContainerLogs("-")).rejects.toThrow("Nom ambigu");
     });
 
     it("refuse un nom de conteneur absent de la liste", async () => {

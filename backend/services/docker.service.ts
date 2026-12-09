@@ -1,3 +1,4 @@
+import createError, { isHttpError } from "http-errors";
 import { z } from "zod";
 import { env } from "../config/env.js";
 
@@ -35,11 +36,20 @@ export async function listContainers(): Promise<ContainerSummary[]> {
 }
 
 // Le nom doit exister dans la liste : on ne construit jamais d'URL avec une valeur arbitraire du LLM
-export async function getContainerLogs(name: string): Promise<{ container: string; logs: string }> {
-    const containers = await listContainers();
-    if (!containers.some((container) => container.name === name)) {
-        throw new Error(`Conteneur inconnu : ${name}`);
-    }
+// Nom exact, ou nom court s'il ne correspond qu'à un conteneur ("backend" pour
+// "homelab-ops-agent-backend-1") : un petit modèle ne recopie pas toujours le nom complet.
+// L'URL est construite avec le nom trouvé dans la liste, jamais avec la saisie du modèle
+function resolveContainerName(name: string, containers: ContainerSummary[]): string {
+    const names = containers.map((container) => container.name);
+    if (names.includes(name)) return name;
+    const matches = names.filter((candidate) => candidate.toLowerCase().includes(name.toLowerCase()));
+    if (matches.length === 1 && matches[0]) return matches[0];
+    if (matches.length > 1) throw createError(400, `Nom ambigu : ${name} (${matches.join(", ")})`);
+    throw createError(404, `Conteneur inconnu : ${name}`);
+}
+
+export async function getContainerLogs(requested: string): Promise<{ container: string; logs: string }> {
+    const name = resolveContainerName(requested, await listContainers().catch(dockerUnavailable));
     const response = await dockerGet(
         `/containers/${encodeURIComponent(name)}/logs?stdout=1&stderr=1&tail=${LOG_TAIL_LINES}`,
     );
@@ -63,6 +73,13 @@ export function demuxDockerLogs(buffer: Buffer): string {
 
 function isMultiplexed(buffer: Buffer): boolean {
     return buffer.length >= FRAME_HEADER_SIZE && buffer[0]! <= 2 && buffer[1] === 0 && buffer[2] === 0 && buffer[3] === 0;
+}
+
+// Proxy Docker arrêté ou en erreur : 503 lisible plutôt qu'une 500 générique
+// (expose: true, car http-errors masque par défaut le message des erreurs 5xx)
+function dockerUnavailable(error: unknown): never {
+    if (isHttpError(error)) throw error;
+    throw createError(503, "Proxy Docker injoignable", { expose: true });
 }
 
 async function dockerGet(apiPath: string): Promise<Response> {

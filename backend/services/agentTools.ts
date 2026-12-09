@@ -16,7 +16,7 @@ export interface AgentTool {
 
 const NO_PARAMETERS = z.object({});
 const containerArgsSchema = z.object({
-    container: z.string().min(1).describe("Nom exact du conteneur"),
+    container: z.string().min(1).describe("Nom du conteneur, complet ou court (ex. backend)"),
 });
 
 // Liste blanche : le modèle ne peut appeler QUE ces fonctions, toutes en lecture seule
@@ -48,7 +48,7 @@ export const AGENT_TOOLS: ReadonlyMap<string, AgentTool> = new Map<string, Agent
     [
         "get_container_logs",
         {
-            description: "Dernières lignes de logs d'un conteneur Docker, à partir de son nom exact",
+            description: "Dernières lignes de logs d'un conteneur Docker, à partir de son nom complet ou court",
             input: containerArgsSchema,
             run: (args) => getContainerLogs(containerArgsSchema.parse(args).container),
         },
