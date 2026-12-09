@@ -4,6 +4,7 @@ import { apiRateLimit } from "./middleware/rateLimit.js";
 import { securityHeaders } from "./middleware/securityHeaders.js";
 import { chatRouter } from "./routes/chat.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
+import { hermesRouter } from "./routes/hermes.routes.js";
 import { homelabRouter } from "./routes/homelab.routes.js";
 import { mcpRouter } from "./routes/mcp.routes.js";
 
@@ -22,6 +23,7 @@ export function createApp(): express.Express {
     app.use("/api/health", healthRouter);
     app.use("/api/chat", chatRouter);
     app.use("/api/homelab", homelabRouter);
+    app.use("/api/hermes", hermesRouter);
     app.use("/api/mcp", mcpRouter);
 
     app.use(notFoundHandler);

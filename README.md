@@ -39,7 +39,7 @@ Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.m
 |---|---|
 | IA | LLM auto-hébergé (Ollama, Qwen 3.5 4B sur CPU), agent à base de *tool calling* (4 outils en liste blanche), garde-fous côté serveur, [modèle choisi sur des tests réels](docs/architecture.md#7-choix-techniques), mêmes outils exposés en serveur MCP |
 | Agents de code | **Orca ADE server** hébergé sur le serveur : point central qui fait tourner les agents de code (Claude Code, OpenCode), utilisé depuis Orca Desktop et Orca Mobile sur différentes machines. Supervisé par l'Ops Agent (systemd + sonde HTTP) |
-| Agent personnel | **Hermes** sur Telegram (LLM cloud) : interroge le serveur depuis le téléphone en appelant les outils de l'Ops Agent via MCP |
+| Agent personnel | **Hermes** (LLM cloud) : sur Telegram et dans un onglet du chat de l'interface, avec toutes ses capacités. Interroge le serveur en appelant les outils de l'Ops Agent via MCP |
 | Conteneurs | Docker Compose, 6 services, Dockerfiles multi-stage, healthchecks, réseaux internes |
 | Réseau et sécurité | nginx en reverse proxy et CSP, 2 ports publiés, accès Docker en lecture seule via proxy, aucun accès à systemd depuis les conteneurs, jeton Bearer sur MCP |
 | CI | GitHub Actions : lint, build, tests, `npm audit`, build des images |

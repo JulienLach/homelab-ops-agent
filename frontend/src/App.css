@@ -523,3 +523,34 @@ meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
     color: var(--text-faint);
     cursor: default;
 }
+
+/* Onglets Agent local / Hermès */
+.tabs {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-primary);
+}
+
+.tab {
+    padding: 0.3rem 0.75rem;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tab:hover {
+    color: var(--text);
+}
+
+.tab[aria-selected="true"] {
+    background: var(--bg-hover);
+    color: var(--text);
+}

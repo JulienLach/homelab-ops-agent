@@ -22,6 +22,15 @@ const envSchema = z.object({
         .string()
         .optional()
         .transform((value) => value || undefined),
+    // API compatible OpenAI de Hermes (sur l'hôte). Vide = chat Hermes désactivé
+    HERMES_API_URL: z
+        .url()
+        .optional()
+        .or(z.literal("").transform(() => undefined)),
+    HERMES_API_KEY: z
+        .string()
+        .optional()
+        .transform((value) => value || undefined),
     // DSN du projet backend dans GlitchTip. Vide = suivi d'erreurs désactivé (dev local, CI)
     GLITCHTIP_DSN: z
         .string()

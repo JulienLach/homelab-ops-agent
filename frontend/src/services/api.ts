@@ -28,10 +28,20 @@ export function getContainerLogs(name: string): Promise<{ container: string; log
 }
 
 // On n'envoie que role + content : toolsUsed est une info d'affichage
-export function sendChat(messages: ChatMessage[]): Promise<ChatMessage> {
-    return request<ChatMessage>("/chat", {
+function postChat(path: string, messages: ChatMessage[]): Promise<ChatMessage> {
+    return request<ChatMessage>(path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })) }),
     });
+}
+
+// Agent local (Ollama, outils en lecture seule)
+export function sendChat(messages: ChatMessage[]): Promise<ChatMessage> {
+    return postChat("/chat", messages);
+}
+
+// Hermes (LLM cloud, toutes ses capacités), relayé par le backend qui garde la clé d'API
+export function sendHermesChat(messages: ChatMessage[]): Promise<ChatMessage> {
+    return postChat("/hermes/chat", messages);
 }

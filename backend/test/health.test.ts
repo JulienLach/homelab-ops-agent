@@ -12,6 +12,7 @@ describe("GET /api/health", () => {
         expect(response.body).toEqual({
             status: "ok",
             ollama: { reachable: false, model: "qwen3.5:4b-q4_K_M", modelReady: false },
+            hermes: { enabled: false }, // HERMES_API_URL absent en test
         });
     });
 
