@@ -11,6 +11,7 @@ services:
       context: ./frontend
       args:
         VITE_GLITCHTIP_DSN: ${VITE_GLITCHTIP_DSN:-}
+        VITE_GLITCHTIP_URL: ${GLITCHTIP_DOMAIN:-} # lien « Suivi des erreurs » de l'interface
     ports:
       - "${APP_PORT:-8080}:80" # SEUL port exposé sur la machine
     depends_on:
