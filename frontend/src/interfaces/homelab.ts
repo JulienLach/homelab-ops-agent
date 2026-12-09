@@ -25,3 +25,9 @@ export interface HomelabOverview {
     services: HomelabService[];
     containers: ContainerSummary[] | null;
 }
+
+// Historique des jauges (en %), constitué côté navigateur tant que la page est ouverte
+export interface ResourceHistory {
+    cpu: number[];
+    memory: number[];
+}
