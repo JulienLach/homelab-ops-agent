@@ -1,8 +1,73 @@
 # Architecture
 
-Ce document décrit l'architecture du projet. Les éléments en pointillés dans les schémas ne sont pas encore codés (voir la roadmap du [README](../README.md)).
+Ce document décrit l'architecture du homelab et du projet. Ce qui reste à faire est dans la roadmap du [README](../README.md).
 
-## 1. Vue d'ensemble
+## 1. Le homelab
+
+Le projet tourne au milieu d'un homelab qui héberge déjà deux autres services : **Orca ADE server**, pour coder depuis le PC fixe avec des agents qui tournent sur le serveur, et **Hermes**, un agent personnel joignable depuis Telegram. Homelab Ops Agent les surveille tous les deux.
+
+```mermaid
+flowchart LR
+    phone["Téléphone<br/>Telegram"]
+
+    subgraph lan["Réseau local · 192.168.1.0/24"]
+        subgraph pc["PC fixe · Fedora"]
+            browser["Navigateur"]
+            orcaDesktop["Orca Desktop"]
+        end
+
+        subgraph hystou["Mini-PC Hystou · Debian 13 · 192.168.1.94 · ufw actif"]
+            subgraph stack["Docker Compose · Homelab Ops Agent"]
+                nginx["nginx<br/>front + reverse proxy"]
+                backend["backend<br/>agent IA + 4 outils"]
+                ollama["Ollama<br/>llama3.2:3b local"]
+                proxy["docker-proxy<br/>lecture seule"]
+            end
+            subgraph host["Services systemd de l'utilisateur"]
+                orca["Orca ADE server<br/>agents de code :<br/>Claude Code, OpenCode"]
+                hermes["Hermes<br/>agent personnel"]
+                timer["homelab-status.timer"]
+            end
+        end
+    end
+
+    subgraph internet["Internet · connexions sortantes uniquement"]
+        telegram["API Telegram"]
+        hermesLlm["LLM cloud<br/>(modèle gratuit)"]
+        sentry["Sentry"]
+    end
+
+    browser -->|"HTTP :8080"| nginx
+    orcaDesktop -->|"WebSocket :6768"| orca
+    nginx --> backend
+    backend --> ollama
+    backend --> proxy
+    backend -.->|"surveille"| orca
+    timer -.->|"systemctl is-active"| orca
+    timer -.->|"systemctl is-active"| hermes
+    phone --> telegram
+    hermes -->|"récupère les messages"| telegram
+    hermes --> hermesLlm
+    backend -->|"erreurs"| sentry
+```
+
+Les pointillés représentent la **surveillance** : le timer lit l'état systemd d'Orca et de Hermes, le backend sonde Orca en HTTP. Le détail de la stack est dans la section suivante.
+
+### Qui parle à qui
+
+| Flux | Port | Sens | Protection |
+|---|---|---|---|
+| Navigateur → tableau de bord et chat | 8080/TCP | LAN → Hystou | Port publié par Docker, donc **hors ufw** ([ADR 0002](adr/0002-pas-d-auth-reseau-local.md)) ; jamais redirigé depuis la box |
+| Orca Desktop → Orca ADE server | 6768/TCP (WebSocket) | LAN → Hystou | ufw : LAN uniquement ; lien d'appairage secret |
+| SSH (administration, déploiement) | 22/TCP | LAN → Hystou | ufw : LAN uniquement |
+| backend → Orca (sonde HTTP) | 6768/TCP | conteneur → hôte | ufw : réseaux Docker (`172.16.0.0/12`) uniquement |
+| Hermes → API Telegram | 443/TCP | sortant | Hermes va chercher les messages : aucun port ouvert depuis Internet. Bot réservé à mon compte Telegram (liste blanche) |
+| Hermes → LLM cloud | 443/TCP | sortant | Clé d'API côté Hermes |
+| backend et navigateur → Sentry | 443/TCP | sortant | DSN dans `.env` (jamais commité) |
+
+**Aucun port n'est ouvert depuis Internet** : la box ne redirige rien vers le Hystou. Tout ce qui sort vers Internet est une connexion sortante en HTTPS. Les deux agents IA ont des rôles séparés : Homelab Ops Agent utilise un modèle **local** et ne fait que lire, Hermes utilise un modèle cloud et dialogue depuis le téléphone.
+
+## 2. La stack Homelab Ops Agent
 
 ```mermaid
 flowchart LR
@@ -41,14 +106,14 @@ flowchart LR
 
 **Lecture du schéma**
 
-- Le navigateur ne parle **qu'à nginx**, sur le port 8080. C'est le seul port ouvert sur la machine.
+- Le navigateur ne parle **qu'à nginx**, sur le port 8080. C'est le seul port publié par la stack.
 - nginx a deux rôles : il sert les fichiers du front React (HTML/JS/CSS buildés) et relaie tout ce qui commence par `/api/` vers le backend (**reverse proxy**). Front et API sont donc sur la même origine : pas de CORS à gérer.
 - Le backend, Ollama et le proxy Docker n'ont **aucun port publié** : ils ne sont joignables que depuis les réseaux privés que Docker Compose crée pour la stack. Dans ces réseaux, chaque conteneur est joignable par son nom de service (`http://backend:3000`, `http://ollama:11434`).
 - Le proxy Docker est sur un réseau **interne** (`docker-api`) qu'il ne partage qu'avec le backend : ni nginx ni Ollama ne peuvent le joindre ([ADR 0004](adr/0004-acces-docker-lecture-seule.md)).
 - Orca et Hermes tournent **hors Docker**, en services systemd de l'hôte. Le conteneur ne peut pas interroger systemd : c'est un petit timer sur l'hôte qui écrit leur état dans un fichier JSON, que le backend lit en lecture seule ([ADR 0005](adr/0005-etat-systemd-via-fichier.md)). Orca est en plus sondé en HTTP via `host.docker.internal` (l'hôte vu depuis un conteneur).
 - Sentry est un service SaaS externe. Le backend et le navigateur lui envoient leurs erreurs en HTTPS sortant, donc rien à ouvrir côté box.
 
-## 2. Les conteneurs
+## 3. Les conteneurs
 
 | Service | Image | Rôle | Port publié | Données persistantes |
 |---|---|---|---|---|
@@ -59,7 +124,7 @@ flowchart LR
 
 Les deux Dockerfiles sont **multi-stage** : une première étape compile (avec les outils de dev), la seconde ne garde que le résultat. L'image finale est plus petite et ne contient ni compilateur ni devDependencies.
 
-## 3. Ce que fait une question à l'agent
+## 4. Ce que fait une question à l'agent
 
 ```mermaid
 sequenceDiagram
@@ -98,7 +163,7 @@ C'est le principe du **tool calling** : le modèle ne fait rien lui-même. Il *d
 - **4 tours d'outils maximum** par question : au 5e, le modèle est appelé sans outils et doit répondre. Un petit modèle peut sinon tourner en boucle.
 - **Budget de 100 s** pour toute la question (sous le timeout de 120 s de nginx) : chaque appel à Ollama reçoit le temps restant.
 
-## 4. Les autres flux
+## 5. Les autres flux
 
 ```mermaid
 sequenceDiagram
@@ -140,7 +205,7 @@ Le backend est **sans état** : c'est le front qui garde l'historique et le renv
 
 Le front appelle `GET /api/homelab` toutes les 30 s. Le backend réunit les mêmes sources que les outils de l'agent (ressources, services, conteneurs) en parallèle. Si une source est en panne (proxy Docker arrêté, timer non installé), elle est simplement marquée indisponible et le reste s'affiche.
 
-## 5. Organisation du backend
+## 6. Organisation du backend
 
 ```mermaid
 flowchart LR
@@ -167,7 +232,7 @@ flowchart LR
 | `backend/services/system.service.ts` | CPU, RAM, disque et uptime de l'hôte |
 | `scripts/host-status.sh` | Côté hôte : écrit l'état systemd d'Orca et Hermes, lancé par un timer systemd |
 
-## 6. Chaîne CI/CD
+## 7. Chaîne CI/CD
 
 ```mermaid
 flowchart LR
@@ -189,7 +254,7 @@ flowchart LR
 - La **CI** tourne à chaque push et chaque pull request : rien n'arrive sur `main` sans lint, build et tests verts, et sans que les images Docker se construisent.
 - Le **déploiement** est volontairement manuel, en trois commandes (voir [ADR 0003](adr/0003-deploiement-manuel.md) et le [runbook](runbook.md)).
 
-## 7. Décisions d'architecture (ADR)
+## 8. Décisions d'architecture (ADR)
 
 | # | Décision | Statut |
 |---|---|---|
