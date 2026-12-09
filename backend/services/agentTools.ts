@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { logger } from "../utils/logger.js";
+import { toAgentContainer, toAgentService } from "./agentFormat.js";
 import { getContainerLogs, listContainers } from "./docker.service.js";
 import { getHomelabServices } from "./hostServices.service.js";
 import type { ToolDefinition } from "./ollama.client.js";
@@ -27,17 +28,17 @@ const TOOLS = new Map<string, AgentTool>([
     [
         "list_services",
         {
-            description: "État des services du homelab (Orca ADE server, Hermes...) : systemd et réponse HTTP",
+            description: "État des services du homelab (Orca ADE server, Hermes...). running = true : le service fonctionne",
             parameters: NO_PARAMETERS,
-            run: () => getHomelabServices(),
+            run: async () => (await getHomelabServices()).map(toAgentService),
         },
     ],
     [
         "list_containers",
         {
-            description: "Liste des conteneurs Docker avec leur état (running, exited, restarting...)",
+            description: "Liste des conteneurs Docker. running = true : le conteneur fonctionne normalement",
             parameters: NO_PARAMETERS,
-            run: () => listContainers(),
+            run: async () => (await listContainers()).map(toAgentContainer),
         },
     ],
     [

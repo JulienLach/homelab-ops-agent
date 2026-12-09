@@ -12,6 +12,7 @@ const SYSTEM_PROMPT =
     "Il fait tourner des conteneurs Docker et des services comme Orca ADE server et Hermes. " +
     "Pour toute question sur l'état du serveur (ressources, services, conteneurs, logs), " +
     "appelle d'abord les outils : n'invente jamais un état. Si un outil renvoie une erreur, dis-le. " +
+    "Ne déduis rien qui ne soit pas écrit dans les résultats des outils. " +
     "Réponds en français, de façon courte et précise.";
 
 export interface ChatReply {
