@@ -4,7 +4,7 @@
 
 Un agent IA **auto-hébergé** qui surveille mon homelab. On lui pose une question en français (« un conteneur est-il en panne ? », « Hermes tourne-t-il ? »), il interroge l'état réel de la machine avec des outils en lecture seule, puis répond. Un tableau de bord affiche en continu les ressources du serveur, les services (Orca ADE server, Hermes) et les conteneurs Docker.
 
-Tout tourne sur un mini-PC sous Debian, dans Docker, avec un modèle de langage **local** (Ollama, sur CPU) : 0 € d'API, aucune donnée qui sort de la maison. Le même serveur héberge **Orca ADE server** (agents de code utilisés depuis mon PC fixe) et **Hermes** (agent personnel sur Telegram) : l'Ops Agent surveille l'ensemble.
+Tout tourne sur un mini-PC sous Debian, dans Docker, avec un modèle de langage **local** (Ollama, sur CPU) : 0 € d'API, aucune donnée qui sort de la maison. Le même serveur héberge **Orca ADE server** (agents de code utilisés depuis mon PC fixe) et **Hermes** (agent personnel sur Telegram) : l'Ops Agent surveille l'ensemble. Ses outils sont aussi exposés en **MCP** : on peut interroger le homelab depuis Telegram, via Hermes.
 
 ## Architecture
 
@@ -29,6 +29,7 @@ flowchart LR
     hermes -->|"sortant"| telegram
     backend -.->|"surveille"| orca
     backend -.->|"surveille"| hermes
+    hermes -->|"MCP : outils<br/>lecture seule"| nginx
     backend -->|"erreurs"| glitchtip["GlitchTip<br/>suivi d'erreurs"]
 ```
 
@@ -38,7 +39,7 @@ Flux réseau, schémas de séquence et choix techniques : **[docs/architecture.m
 
 | Domaine | Mise en œuvre |
 |---|---|
-| IA | LLM auto-hébergé (Ollama, Qwen 3.5 4B sur CPU), agent à base de *tool calling* (4 outils en liste blanche), garde-fous côté serveur, [modèles comparés sur des questions réelles](docs/adr/0001-llm-local-ollama.md) |
+| IA | LLM auto-hébergé (Ollama, Qwen 3.5 4B sur CPU), agent à base de *tool calling* (4 outils en liste blanche), garde-fous côté serveur, [modèles comparés sur des questions réelles](docs/adr/0001-llm-local-ollama.md), mêmes outils exposés en [serveur MCP](docs/adr/0007-outils-mcp-pour-hermes.md) pour un autre agent (Hermes, sur Telegram) |
 | Conteneurs | Docker Compose, Dockerfiles multi-stage, healthchecks, seul nginx exposé |
 | Réseau et sécurité | nginx en reverse proxy, réseaux Docker privés, accès Docker en lecture seule via proxy, aucun accès à systemd depuis les conteneurs |
 | CI | GitHub Actions : lint, build, tests, `npm audit`, build des images |
@@ -75,6 +76,6 @@ cd frontend && npm install && npm run dev    # Vite, relaie /api vers :3000
 - [x] **Étape 2 · Chat** : `POST /api/chat` vers Ollama, interface de chat
 - [x] **Étape 3 · Agent** : boucle de tool calling, 4 outils en lecture seule, tableau de bord du homelab (ressources, Orca, Hermes, conteneurs)
 - [x] **Étape 4 · Suivi d'erreurs** : GlitchTip auto-hébergé, branché sur le backend et le frontend
-- [ ] **Étape 5 · Hermes** : interroger l'agent depuis Telegram, en branchant ses outils sur Hermes (MCP)
+- [x] **Étape 5 · Hermes** : les outils exposés en MCP, interrogeables depuis Telegram
 - [ ] **Étape 6 · Traces** : spans autour des appels au LLM et des outils, visibles dans GlitchTip
 - [ ] **Étape 7 · Démo** : GIF et captures GlitchTip dans ce README

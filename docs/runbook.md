@@ -126,3 +126,39 @@ Poser une question dans le chat : il affiche « Le modèle est indisponible… �
 ```bash
 docker compose start ollama
 ```
+
+## Hermes : interroger le homelab depuis Telegram (MCP)
+
+Hermes (sur l'hôte) appelle les outils de l'agent via `http://localhost:8080/api/mcp` (ADR 0007).
+
+1. Générer le jeton dans `.env`, puis le recopier dans les secrets de Hermes :
+   ```bash
+   cd ~/homelab-ops-agent
+   grep -q '^MCP_TOKEN=' .env || echo 'MCP_TOKEN=' >> .env
+   sed -i "s/^MCP_TOKEN=.*/MCP_TOKEN=$(openssl rand -hex 32)/" .env
+   echo "HOMELAB_MCP_TOKEN=$(grep '^MCP_TOKEN=' .env | cut -d= -f2)" >> ~/.hermes/.env
+   docker compose up -d
+   ```
+2. Vérifier que la route répond (attendu : `homelab-ops-agent`) :
+   ```bash
+   curl -s localhost:8080/api/mcp -H "Authorization: Bearer $(grep '^MCP_TOKEN=' .env | cut -d= -f2)" \
+     -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+     -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' \
+     | grep -o '"name":"homelab-ops-agent"'
+   ```
+3. Déclarer le serveur dans `~/.hermes/config.yaml` (ajouter à la section `mcp_servers` si elle existe déjà) :
+   ```yaml
+   mcp_servers:
+     homelab:
+       url: "http://localhost:8080/api/mcp"
+       headers:
+         Authorization: "Bearer ${HOMELAB_MCP_TOKEN}"
+   ```
+4. Redémarrer Hermes : `systemctl --user restart hermes-gateway`.
+5. Sur Telegram : « Quels conteneurs tournent sur le serveur ? ». Hermes doit appeler `list_containers`.
+
+| Symptôme | Cause probable | Solution |
+|---|---|---|
+| `curl` renvoie `Route not found` (404) | `MCP_TOKEN` vide dans `.env` | Étape 1, puis `docker compose up -d` |
+| `Jeton invalide` (401) | Jeton différent entre `.env` et `~/.hermes/.env` | Refaire l'étape 1 sans le `grep -q`, en remplaçant la ligne dans `~/.hermes/.env` |
+| Hermes ne voit pas les outils | Config non relue | `systemctl --user restart hermes-gateway`, puis `journalctl --user -u hermes-gateway -n 50` |

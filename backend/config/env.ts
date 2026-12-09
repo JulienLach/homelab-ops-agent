@@ -17,6 +17,11 @@ const envSchema = z.object({
         .default("")
         .transform(parseHttpChecks)
         .pipe(z.array(z.object({ name: z.string().min(1), url: z.url() }))),
+    // Jeton attendu par /api/mcp (Hermes). Vide = serveur MCP désactivé
+    MCP_TOKEN: z
+        .string()
+        .optional()
+        .transform((value) => value || undefined),
     // DSN du projet backend dans GlitchTip. Vide = suivi d'erreurs désactivé (dev local, CI)
     GLITCHTIP_DSN: z
         .string()
